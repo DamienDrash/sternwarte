@@ -17,6 +17,9 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Charts on a phone are drawn narrower, so their text stays readable
 
 ### Fixed
+- The change of downloads and forks over all repositories is unknown while it is unknown for one of them; it was shown as 0
+- `.zsync` files, the update manifests of AppImages, no longer count as downloads
+- The MCP server says that downloads leave out checksums, signatures and manifests, so assistants do not take the difference to GitHub's asset sum for a loss
 - Stars come from the star history per day, because GitHub names stargazers only to tokens with write access since July 2026
 - The image starts when the checkout was made under a strict umask
 

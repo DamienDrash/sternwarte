@@ -113,7 +113,7 @@ class Metrics:
         ]
 
     def snapshot_delta(self, field: str, days: int, repo: str | None = None) -> int | None:
-        """Change of a counter over `days`; None until snapshots reach back that far."""
+        """Change of a counter over `days`; None until the snapshots of every repository reach back that far."""
         then = _day(self.today - timedelta(days=days))
         total, found = 0, False
         for r in self.repos:
@@ -126,6 +126,8 @@ class Metrics:
                 total, found = total + new[0]["v"] - old[0]["v"], True
             elif new and r["created_at"][:10] > then:
                 total, found = total + new[0]["v"], True
+            else:
+                return None  # a sum without this repository would pass for the change of all
         return total if found else None
 
     # ---- per repository and totals -------------------------------------------------------------------

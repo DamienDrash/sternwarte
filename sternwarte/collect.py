@@ -13,6 +13,7 @@ INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Files of a release that no person installs: checksums, signatures, attestations, updater manifests.
 NOT_A_DOWNLOAD = (
     ".sha256", ".sha512", ".sig", ".asc", ".minisig", ".pem", ".jsonl", ".json", ".txt", ".yml", ".yaml", ".blockmap",
+    ".zsync",
 )  # fmt: skip
 
 
