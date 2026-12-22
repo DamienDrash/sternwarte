@@ -41,9 +41,9 @@ jobs:
       - run: docker build -t sternwarte:ci .
       - name: The image starts without a token
         run: |
-          docker run -d --name s --read-only --tmpfs /data:uid=10001 -e STERNWARTE_OWNER=octocat sternwarte:ci
-          for _ in $(seq 20); do docker exec s wget -qO- http://127.0.0.1:8080/healthz && exit 0; sleep 1; done
-          docker logs s; exit 1
+          docker run -d --name sternwarte --read-only --tmpfs /data:uid=10001 -e STERNWARTE_OWNER=octocat sternwarte:ci
+          for _ in $(seq 20); do docker exec sternwarte wget -qO- http://127.0.0.1:8080/healthz && exit 0; sleep 1; done
+          docker logs sternwarte; exit 1
 
   licensing:
     runs-on: ubuntu-latest
