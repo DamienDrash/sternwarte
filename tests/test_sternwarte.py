@@ -176,6 +176,38 @@ def test_one_failing_part_does_not_stop_the_others():
 def test_checksums_are_no_downloads():
     assert counts_as_download("app-1.0.dmg")
     assert not any(map(counts_as_download, ["SHA256SUMS", "app.dmg.sha256", "latest.json", "x.intoto.jsonl"]))
+    assert not counts_as_download("app-1.0-x86_64.AppImage.zsync")
+
+
+def test_downloads_leave_out_the_files_beside_the_packages():
+    """The figures of iphone-mcp v1.3.1 on 2026-12-22: 9 fetched files, 3 of them packages."""
+    names = {"i.cdx.json": 2, "i.intoto.jsonl": 2, "i-py3-none-any.whl": 2, "i.tar.gz": 1, "SHA256SUMS": 2}
+    release = {
+        "tag_name": "v1.3.1", "published_at": ago(1), "draft": False, "prerelease": False,
+        "assets": [{"name": n, "download_count": c} for n, c in names.items()],
+    }  # fmt: skip
+    store = Store(":memory:")
+    collect(store, releases=[release])
+    assert Metrics(store, NOW).summary("alpha")["downloads"] == 3
+    assert "checksums" in mcp.INSTRUCTIONS
+
+
+def test_the_change_of_all_is_unknown_while_one_repository_is_unknown():
+    store = Store(":memory:")
+    collect(store)
+    store.run("delete from snapshots")
+    store.run("update repos set created_at=? where name='alpha'", ago(3))
+    store.upsert("repos", ("name",), [{"name": "old", "slot": 2, "created_at": ago(900)}])
+    names = ["alpha", "old"]
+    for name in names:
+        store.upsert("snapshots", ("repo", "day"), [{"repo": name, "day": ago(0)[:10], "downloads": 5}])
+    m = Metrics(store, NOW)
+    assert m.snapshot_delta("downloads", 7, "alpha") == 5
+    assert m.snapshot_delta("downloads", 7, "old") is None
+    assert m.snapshot_delta("downloads", 7) is None
+    for name in names:
+        store.upsert("snapshots", ("repo", "day"), [{"repo": name, "day": ago(8)[:10], "downloads": 1}])
+    assert m.snapshot_delta("downloads", 7) == 4 * len(names)
 
 
 def test_unknown_traffic_is_none_and_not_zero():
