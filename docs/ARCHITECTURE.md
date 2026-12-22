@@ -5,6 +5,7 @@
 | `github.py` | GET requests with a token, without one, or through `gh` |
 | `collect.py` | one collection run; every part fails on its own and is logged in the table `sync` |
 | `publications.py` | finds publications; each source is asked at most once a day |
+| `pypi.py` | downloads of the Python package, asked at most once a day |
 | `store.py` | SQLite schema, upserts, backup |
 | `metrics.py`, `texts.py` | figures, windows, warnings, briefing |
 | `mcp.py` | JSON-RPC and tools, independent of the transport |
@@ -23,6 +24,9 @@
   from the first day. The list with names needs a token that may write code, so it is not used. Stars taken back later are kept with the date they disappeared and are no longer counted.
 - **A publication is compared with its own past.** The week before is the yardstick, so no control group is needed. That
   shows a coincidence in time and never a cause; the page and the MCP server say so.
+- **PyPI downloads stay apart.** They count requests, many of them by machines, and would drown the downloads of releases.
+  A package counts only if it has the name of the repository and its page links back. Private repositories are never
+  asked for, because the request would tell their name to PyPI.
 - **A star's place depends on its repository and its order**, not on chance, so the sky looks the same on every visit.
   The dust and the background are decoration, and the page says so.
 - **Up to 60 stars, a repository is drawn as a constellation**: each star is tied to the nearest older one.

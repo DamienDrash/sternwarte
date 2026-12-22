@@ -86,6 +86,13 @@ function renderTiles() {
     return tile(label, number(pair.last7), a ? `${a.text} ${t("vsWeek")}` : t("noCompare"), neutral ? "" : a?.cls, curve); // clones are mostly CI: no good or bad
   };
   const gained = (label, total, plus, curve) => tile(label, number(total), plus == null ? t("noCompare") : `${plus > 0 ? "▲ +" : "±"}${number(plus)} ${t("in7")}`, plus > 0 ? "up" : "", curve);
+  const pypiTile = (p) => {
+    const a = arrow(p.last7, p.previous7);
+    const known = p.last30 ? Math.round((100 * p.last30_with_system) / p.last30) : 0;
+    const box = tile(t("kPypi"), number(p.last30), [t("pypiKnown", number(p.last30_with_system), known), t("pypiWeek", number(p.last7)) + (a ? ` (${a.text} ${t("vsWeek")})` : "")].join(" · "), "", daily(data.pypi, "downloads", 4));
+    box.classList.add("wide");
+    return box;
+  };
   $("tiles").replaceChildren(
     gained(t("kStars"), s.stars, s.stars_7d, starCurve),
     week(t("kVisitors"), s.visitors, daily(traffic("views"), "uniques", 1)),
@@ -95,6 +102,7 @@ function renderTiles() {
     tile(t("kRate"), s.conversion14 == null ? t("never") : `${number(s.conversion14)} %`, t("rateSub")),
     tile(t("kIssues"), number(s.open_issues), t("prs", s.open_prs)),
     gained(t("kForks"), s.forks, s.forks_7d),
+    ...(s.pypi ? [pypiTile(s.pypi)] : []),
   );
 }
 
@@ -178,11 +186,23 @@ function renderCharts() {
     const values = list.map((d) => by.get(d)?.reduce((n, r) => n + r.downloads, 0) ?? null);
     cards.push(lineCard({ title: t("cDownloads"), sub: t("cDownloadsSub"), days: list, series: [{ name: t("kDownloads"), color: COLORS[0], values }], wide: true }));
   }
+  const pypi = data.pypi.filter((r) => !state.repo || r.repo === state.repo);
+  if (pypi.length) {
+    const byDay = Map.groupBy(pypi, (r) => r.day);
+    const until = pypi.at(-1).day;
+    const list = dayList(pypi[0].day);
+    // PyPIStats leaves out days without downloads; after its newest day nothing is known.
+    const values = (field) => list.map((d) => byDay.get(d)?.reduce((n, r) => n + r[field], 0) ?? (d <= until ? 0 : null));
+    cards.push(lineCard({
+      title: t("cPypi"), sub: t("cPypiSub"), days: list, marks: marks(), wide: true,
+      series: [{ name: t("pypiAll"), color: COLORS[0], values: values("downloads") }, { name: t("pypiSystem"), color: COLORS[1], values: values("with_system") }],
+    }));
+  }
   $("charts").replaceChildren(...cards);
 }
 
 function renderTable() {
-  const head = ["tRepo", "tStars", "tStars7", "tVisitors", "tCloners", "tDownloads", "tRate", "tIssues", "tPrs", "tRelease"];
+  const head = ["tRepo", "tStars", "tStars7", "tVisitors", "tCloners", "tDownloads", ...(data.total.pypi ? ["tPypi"] : []), "tRate", "tIssues", "tPrs", "tRelease"];
   const trend = (now, before) => {
     const a = arrow(now, before);
     return el("td", {}, number(now), a?.cls ? el("span", { class: a.cls }, ` ${a.text.charAt(0)}`) : null);
@@ -193,7 +213,7 @@ function renderTable() {
     el("tbody", {}, ...rows.map(({ name, slot, url, description, summary: s }) => el("tr", {},
       el("td", { title: description }, dot(color(slot)), el("a", { href: url, target: "_blank", rel: "noopener" }, name)),
       el("td", {}, number(s.stars)), trend(s.stars_7d, s.stars_previous7), trend(s.visitors.last7, s.visitors.previous7), trend(s.cloners.last7, s.cloners.previous7),
-      el("td", {}, number(s.downloads)), el("td", {}, s.conversion14 == null ? t("never") : `${number(s.conversion14)} %`),
+      el("td", {}, number(s.downloads)), ...(data.total.pypi ? [el("td", {}, s.pypi ? number(s.pypi.last30) : t("never"))] : []), el("td", {}, s.conversion14 == null ? t("never") : `${number(s.conversion14)} %`),
       el("td", {}, number(s.open_issues)), el("td", {}, number(s.open_prs)), el("td", {}, s.last_release ? day(s.last_release) : t("never"))))),
   ));
 }

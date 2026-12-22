@@ -658,3 +658,72 @@ def test_publication_command(tmp_path, monkeypatch):
     row = {"title": "Post", "published_at": "2026-12-01T12:00:00Z", "origin": "manual"}
     assert run("Alpha", "https://blog.example/a", "--date", "2026-12-01", "--title", "Post") == [row]
     assert run("alpha", "https://blog.example/a", "--remove") == []
+
+
+def pypi_web(link="https://github.com/me/alpha", **days):
+    """Answers of PyPI and PyPIStats; `days` maps d<days ago> to (without, with) an operating system."""
+    data = [
+        {"category": c, "date": ago(int(k[1:]))[:10], "downloads": n}
+        for k, pair in days.items()
+        for c, n in zip(("null", "Darwin"), pair, strict=True)
+    ]
+    return {
+        "https://pypi.org/pypi/alpha/json": json.dumps({"info": {"project_urls": {"Source": link}}}).encode(),
+        "https://pypistats.org/api/packages/alpha/system": json.dumps({"data": data}).encode(),
+    }
+
+
+def test_pypi_downloads_are_summed_apart_from_release_downloads():
+    store = Store(":memory:")
+    assert collect(store, web=pypi_web(d1=(5, 2), d7=(1, 1), d8=(4, 0), d14=(3, 1), d31=(100, 100))) == []
+    s = Metrics(store, NOW).summary("alpha")
+    assert s["pypi"] == {
+        "until": ago(1)[:10], "last7": 9, "previous7": 8, "last30": 17, "last30_with_system": 4,
+    }  # fmt: skip
+    assert s["downloads"] == 0
+    assert Metrics(store, NOW).summary()["pypi"] == s["pypi"]
+
+
+def test_pypi_history_survives_and_short_history_is_not_compared():
+    store = Store(":memory:")
+    collect(store, web=pypi_web(d3=(5, 2)))
+    assert Metrics(store, NOW).summary()["pypi"]["previous7"] is None
+    collect(store, web=pypi_web(d3=(50, 2)))  # asked again only after 20 hours
+    assert Metrics(store, NOW).summary()["pypi"]["last7"] == 7
+    collect(store, now=NOW + timedelta(days=1), web=pypi_web(d1=(1, 0)))
+    assert len(store.rows("select day from pypi")) == 2
+
+
+@pytest.mark.parametrize(
+    "link", ["https://github.com/other/alpha", "https://github.com/me/alphabet", "https://evil.example/me/alpha", None]
+)
+def test_a_foreign_package_of_the_same_name_does_not_count(link):
+    store = Store(":memory:")
+    assert collect(store, web=pypi_web(link, d1=(5, 2))) == []
+    assert Metrics(store, NOW).summary()["pypi"] is None
+
+
+def test_private_names_are_never_sent_to_pypi():
+    asked = []
+
+    def get(url, _bearer=""):
+        asked.append(url)
+        return b'{"hits": []}'
+
+    settings = config(include_private=True)
+    Collector(settings, Store(":memory:"), FakeGitHub(), NOW, get, lambda _seconds: None).run()
+    assert any("pypi.org/pypi/alpha/" in url for url in asked)
+    assert not any("pypi" in url and "secret" in url for url in asked)
+
+
+def test_pypi_missing_package_is_no_failure_but_an_outage_is():
+    def answers(status):
+        def get(url, _bearer=""):
+            if "pypi" in url:
+                raise GitHubError(status, url)
+            return b'{"hits": []}'
+
+        return Collector(config(), Store(":memory:"), FakeGitHub(), NOW, get, lambda _seconds: None).run()
+
+    assert answers(404) == []
+    assert [f.split(":")[0] for f in answers(429)] == ["alpha/pypi"]

@@ -23,6 +23,8 @@ create table if not exists sources(
   primary key(repo, kind, day, name));
 create table if not exists releases(
   repo text, tag text, published_at text, downloads int, prerelease int, primary key(repo, tag));
+create table if not exists pypi(
+  repo text, day text, downloads int, with_system int, primary key(repo, day));
 create table if not exists issues(
   repo text, number int, is_pr int, title text, author text, external int, created_at text, closed_at text,
   answered int, url text, primary key(repo, number));
