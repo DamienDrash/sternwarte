@@ -118,6 +118,26 @@ ALERTS: dict[str, dict[str, tuple[str, str]]] = {
             "Use the momentum: bring a release or post forward and answer open issues quickly.",
         ),
     },
+    "publication_new": {
+        "de": (
+            "{repo}: neu veröffentlicht: {title} ({count} in 3 Tagen)",
+            "Hingehen, Fragen beantworten, danken. In einer Woche zeigt die Karte „Veröffentlichungen“ die Wirkung.",
+        ),
+        "en": (
+            "{repo}: newly published: {title} ({count} in 3 days)",
+            "Go there, answer questions, say thanks. In a week the card “Publications” shows the effect.",
+        ),
+    },
+    "publication_worked": {
+        "de": (
+            "{repo}: nach „{title}“ kamen {visitors} Besucher und {stars} Sterne mehr als üblich",
+            "Diesen Weg wieder nutzen: mit der nächsten Neuerung erneut dort erscheinen, auch mit anderen Repos.",
+        ),
+        "en": (
+            "{repo}: after “{title}” came {visitors} visitors and {stars} stars more than usual",
+            "Use this channel again: return with the next novelty, also with other repositories.",
+        ),
+    },
     "ci_failing": {
         "de": (
             "{repo}: CI auf dem Hauptzweig ist rot ({workflows})",

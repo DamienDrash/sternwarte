@@ -26,6 +26,10 @@ create table if not exists releases(
 create table if not exists issues(
   repo text, number int, is_pr int, title text, author text, external int, created_at text, closed_at text,
   answered int, url text, primary key(repo, number));
+create table if not exists publications(
+  repo text, url text, source text, title text, published_at text,
+  dated text check(dated in ('exact','seen','unknown')), reach int, comments int, site text, origin text,
+  primary key(repo, url));
 create table if not exists sync(
   repo text, part text, last_ok text, last_try text, error text, primary key(repo, part));
 """

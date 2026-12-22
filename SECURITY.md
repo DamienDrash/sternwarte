@@ -10,6 +10,7 @@ public issue. You get an answer within 7 days. Only the newest version is suppor
 | Dashboard becomes public | own port, bound to the host in the example setup; the public handler has no dashboard routes |
 | Stranger connects to the MCP endpoint | OAuth with PKCE and a passphrase; redirects only to ChatGPT and Claude; attempts limited |
 | Stolen database | codes, tokens and client secrets are stored as digests |
-| Text by strangers in issue titles or logins | rendered as text, never as HTML; strict Content-Security-Policy; towards the model see [docs/MCP.md](docs/MCP.md#what-protects-the-endpoint) |
+| Hostile answer of a searched service or feed | https only, 4 MB limit, feeds with a document type are refused, only http(s) links are stored |
+| Text by strangers in titles or logins | rendered as text, never as HTML; strict Content-Security-Policy; towards the model see [docs/MCP.md](docs/MCP.md#what-protects-the-endpoint) |
 
 No external security review has taken place.

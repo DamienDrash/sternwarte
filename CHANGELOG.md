@@ -5,10 +5,14 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 ## Unreleased
 
 ### Added
+- Publications: GitHub lists (dated by pull request or commit), Hacker News, feeds, referring sites, X with a paid token, and entries by hand
+- Their effect: visitors and stars in the 7 days before and after, with a verdict, a card, marks in the charts and in the time lapse
+- MCP tool `get_publications`, a section in the briefing, two rules (`publication_new`, `publication_worked`)
 - Rings with the share of each repository in stars, visitors, cloners and downloads
 - Small curves of the last 14 days in the key figures
 
 ### Changed
+- New icon: an observatory with a telescope
 - Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
 - Charts on a phone are drawn narrower, so their text stays readable
 

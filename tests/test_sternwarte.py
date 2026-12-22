@@ -8,11 +8,12 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import pytest
 
-from sternwarte import demo, mcp, oauth
+from sternwarte import cli, demo, mcp, oauth
 from sternwarte.collect import Collector, counts_as_download, github_day, iso
 from sternwarte.config import Config
 from sternwarte.github import GitHubError
 from sternwarte.metrics import Metrics, clean
+from sternwarte.publications import date_from_url
 from sternwarte.store import Store
 from sternwarte.texts import ALERTS
 from sternwarte.web import DashboardHandler, McpHandler, make_server
@@ -53,6 +54,10 @@ class FakeGitHub:
         return value
 
     def get(self, path, accept=""):
+        if path.startswith("/search/"):
+            return {"items": self.answers.get("pulls" if "/issues" in path else "code", [])}
+        if path in self.answers.get("lists", {}):
+            return self.answers["lists"][path]
         key = path.split("?")[0].rsplit("/", 1)[1]
         value = self.answers.get(key)
         if isinstance(value, Exception):
@@ -68,8 +73,14 @@ def config(**more) -> Config:
     return Config(owner="me", since="2026-10-30", exclude=frozenset({"skipped"}), **more)
 
 
-def collect(store, now=NOW, **answers):
-    return Collector(config(), store, FakeGitHub(**answers), now).run()
+def collect(store, now=NOW, web=None, settings=None, **answers):
+    """`web` maps the start of an address to the answer of a service other than GitHub."""
+
+    def get(url, _bearer=""):
+        return next((body for start, body in (web or {}).items() if url.startswith(start)), b'{"hits": []}')
+
+    github = FakeGitHub(**answers)
+    return Collector(config(**(settings or {})), store, github, now, get, lambda _seconds: None).run()
 
 
 def history(*days):
@@ -424,3 +435,178 @@ def test_dashboard_serves_only_its_files_and_checks_logins(db):
     for path in ("/../config.py", "/..%2fconfig.py", "/static/app.js", "/nope.js"):
         assert web("GET", path, **me)[0] == 404
     server.shutdown()
+
+
+# ---- publications ----------------------------------------------------------------------------------------
+
+
+def listing(name, stars=500, **more):
+    return {f"/repos/{name}": {"full_name": name, "html_url": f"https://github.com/{name}", "private": False, "fork": False,
+                               "stargazers_count": stars, "homepage": "", "owner": {"login": name.split("/")[0]}} | more}  # fmt: skip
+
+
+def pull(name, merged, closed=None):
+    return {"repository_url": f"https://api.github.com/repos/{name}", "closed_at": closed or merged,
+            "pull_request": {"merged_at": merged}}  # fmt: skip
+
+
+def published(store):
+    return {p["title"]: p for p in store.rows("select * from publications")}
+
+
+def test_lists_are_dated_by_the_merged_pull_request_and_small_ones_are_left_out():
+    store = Store(":memory:")
+    lists = listing("a/awesome") | listing("b/dump", stars=2) | listing("c/refused") | listing("d/old")
+    code = [{"repository": {"full_name": n}} for n in ("a/awesome", "b/dump", "d/old")]
+    pulls = [pull("a/awesome", ago(5)), pull("c/refused", None, ago(4))]
+    assert collect(store, lists=lists, code=code, pulls=pulls) == []
+    found = published(store)
+    assert set(found) == {"a/awesome", "d/old"}
+    assert (found["a/awesome"]["published_at"], found["a/awesome"]["dated"]) == (ago(5), "exact")
+    assert (found["d/old"]["published_at"], found["d/old"]["dated"]) == (None, "unknown")
+
+
+def test_an_entry_without_a_pull_request_is_dated_by_the_commit_that_brought_it():
+    def version(text):
+        return {"content": base64.b64encode(text.encode()).decode()}
+
+    commits = [{"sha": str(n), "commit": {"committer": {"date": ago(n)}}} for n in range(1, 10)]  # newest first
+    lists = listing("a/awesome")
+    for n in range(1, 10):
+        text = "https://github.com/ME/alpha" if n <= 6 else "nothing yet"
+        lists[f"/repos/a/awesome/contents/my%20list.md?ref={n}"] = version(text)
+    store = Store(":memory:")
+    code = [{"repository": {"full_name": "a/awesome"}, "path": "my list.md"}]
+    collect(store, lists=lists, code=code, commits=commits)
+    assert (published(store)["a/awesome"]["published_at"], published(store)["a/awesome"]["dated"]) == (ago(6), "exact")
+
+
+def test_an_entry_that_appears_later_is_dated_by_the_day_it_was_first_seen():
+    store = Store(":memory:")
+    collect(store)
+    late = {"lists": listing("a/awesome"), "code": [{"repository": {"full_name": "a/awesome"}}]}
+    collect(store, NOW + timedelta(hours=6), **late)
+    assert published(store) == {}  # each source is asked at most once a day
+    collect(store, NOW + timedelta(days=1), **late)
+    collect(store, NOW + timedelta(days=2), **late)
+    assert published(store)["a/awesome"]["published_at"] == iso(NOW + timedelta(days=1))
+
+
+def test_hacker_news_counts_only_real_mentions():
+    hit = {"objectID": "7", "title": "Show HN", "created_at": ago(3), "points": 9, "num_comments": 2}
+    hits = [
+        hit | {"url": "https://github.com/me/alpha"},
+        hit | {"objectID": "8", "title": "Alphabet", "url": "https://x.org"},
+    ]
+    store = Store(":memory:")
+    collect(store, web={"https://hn.algolia.com": json.dumps({"hits": hits}).encode()})
+    assert [p["url"] for p in store.rows("select url from publications")] == ["https://news.ycombinator.com/item?id=7"]
+
+
+RSS = """<rss><channel><item><title>On alpha</title><link>https://blog.example/a</link>
+<pubDate>Sat, 19 Dec 2026 10:00:00 +0100</pubDate><description>see github.com/me/alpha</description></item>
+<item><title>Else</title><link>https://blog.example/b</link><pubDate>Sat, 19 Dec 2026 10:00:00 +0100</pubDate></item></channel></rss>"""
+ATOM = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>On alpha</title><published>2026-12-19T09:00:00Z</published>
+<link rel="alternate" href="https://blog.example/a"/><content>https://github.com/me/alpha</content></entry></feed>"""
+
+
+@pytest.mark.parametrize("feed", [RSS, ATOM])
+def test_feeds(feed):
+    store = Store(":memory:")
+    address = "https://blog.example/feed"
+    assert collect(store, web={address: feed.encode()}, settings={"feeds": (address,)}) == []
+    assert published(store)["On alpha"]["published_at"] == "2026-12-19T09:00:00Z"
+    assert len(published(store)) == 1
+
+
+def test_a_feed_with_entities_is_refused_and_costs_nothing_else():
+    store = Store(":memory:")
+    address = "https://blog.example/feed"
+    bomb = b'<!DOCTYPE x [<!ENTITY a "aaaa">]><rss/>'
+    failures = collect(store, web={address: bomb}, settings={"feeds": (address,)}, stars=[])
+    assert len(failures) == 1
+    assert store.rows("select name from repos where active=1")
+
+
+def test_referrers_become_publications_but_search_engines_and_own_pages_do_not():
+    names = ["github.com", "Google", "google.com", "me.github.io", "chatgpt.com", "forum.example.org", "t.co"]
+    store = Store(":memory:")
+    collect(store, referrers=[{"referrer": n, "count": 4, "uniques": 3} for n in names])
+    assert {p["source"] for p in store.rows("select source from publications")} == {"website", "x"}
+    assert "forum.example.org" in published(store)
+    collect(store, NOW + timedelta(days=1), referrers=[{"referrer": "news.example.org", "count": 4, "uniques": 3}])
+    assert published(store)["news.example.org"]["published_at"] == "2026-12-23T00:00:00Z"
+
+
+def test_posts_on_x_need_a_token_and_carry_their_date():
+    post = {
+        "id": "1870000000000000000",
+        "text": "look",
+        "created_at": ago(1),
+        "public_metrics": {"impression_count": 70},
+    }
+    web = {"https://api.x.com/": json.dumps({"data": [post]}).encode()}
+    store = Store(":memory:")
+    collect(store, web=web)
+    assert published(store) == {}
+    collect(store, web=web, settings={"x_token": "test"})
+    assert published(store)["look"]["reach"] == 70
+    assert date_from_url("https://x.com/a/status/1870000000000000000")[:10] == "2024-12-20"
+    assert date_from_url("https://example.org/status/1870000000000000000") is None
+
+
+def measured(before, after, *, release=None):
+    """A publication ten days ago with this many visitors a day before and after it."""
+    store = Store(":memory:")
+    collect(store, repos=[FakeGitHub()._repo(created_at=ago(40))])
+    days = [(NOW - timedelta(days=n)).strftime("%Y-%m-%d") for n in range(17, 0, -1)]
+    store.upsert("traffic", ("repo", "kind", "day"), [
+        {"repo": "alpha", "kind": "views", "day": d, "count": 99, "uniques": before if i < 7 else after} for i, d in enumerate(days)
+    ])  # fmt: skip
+    store.upsert("publications", ("repo", "url"), [
+        {"repo": "alpha", "url": "https://e.org/", "source": "website", "title": "T", "published_at": ago(10), "dated": "exact",
+         "reach": None, "comments": None, "site": "", "origin": "auto"}])  # fmt: skip
+    if release:
+        store.upsert("releases", ("repo", "tag"), [{"repo": "alpha", "tag": "v1", "published_at": ago(release), "downloads": 0, "prerelease": 0}])  # fmt: skip
+    return Metrics(store, NOW)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "release", "verdict"),
+    [(5, 20, None, "clear"), (5, 20, 9, "shared"), (5, 20, 20, "clear"), (20, 22, None, "none"), (20, 5, None, "none"), (0, 1, None, "none")],
+)  # fmt: skip
+def test_influence_compares_the_weeks_before_and_after(before, after, release, verdict):
+    metrics = measured(before, after, release=release)
+    found = metrics.impact()[0]
+    assert found["verdict"] == verdict
+    assert found["visitors"]["extra"] == 7 * (after - before)
+    assert ("publication_worked" in {a["rule"] for a in metrics.alerts()}) is (verdict == "clear")
+
+
+def test_unknown_days_give_no_verdict():
+    metrics = measured(5, 20)
+    metrics.traffic = [t for t in metrics.traffic if t["day"] > ago(10)[:10]]
+    found = metrics.impact()[0]
+    assert found["visitors"] is None
+    assert found["verdict"] == "none"  # stars are known: there were none before and none after
+
+
+def test_publication_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("STERNWARTE_OWNER", "me")
+    monkeypatch.setenv("STERNWARTE_DATA", str(tmp_path))
+    with Store(tmp_path / "sternwarte.db") as store:
+        collect(store)
+
+    def run(*args):
+        monkeypatch.setattr("sys.argv", ["sternwarte", "publication", *args])
+        cli.main()
+        with Store(tmp_path / "sternwarte.db") as store:
+            return store.rows("select title, published_at, origin from publications")
+
+    with pytest.raises(SystemExit):
+        run("alpha", "https://blog.example/a")
+    with pytest.raises(SystemExit):
+        run("alpha", "javascript:alert(1)", "--date", "2026-12-01")
+    row = {"title": "Post", "published_at": "2026-12-01T12:00:00Z", "origin": "manual"}
+    assert run("Alpha", "https://blog.example/a", "--date", "2026-12-01", "--title", "Post") == [row]
+    assert run("alpha", "https://blog.example/a", "--remove") == []

@@ -100,6 +100,15 @@ th { color: var(--ink2); font-weight: 500; font-size: .8rem; } th:first-child, t
 .bars .b.warm { background: linear-gradient(90deg, #e24d8b, var(--s1), #ffb04d); box-shadow: 0 0 10px #e7662466; }
 .bars .b::after { content: ""; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px #ffffff99; }
 .bars .v { color: var(--ink2); font-variant-numeric: tabular-nums; }
+#event:empty { display: none; } #event { color: #ffe173; font-weight: 600; font-size: .9rem; }
+#publications ul { list-style: none; margin: 0; padding: 0; }
+#publications li { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 140px 11.5rem 13rem; gap: .3rem 1.1rem; align-items: center; padding: .6rem 0; border-top: 1px solid var(--line); font-size: .87rem; }
+.when { display: grid; gap: .15rem; justify-items: start; } .when b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.source { font-size: .72rem; padding: .05rem .5rem; border: 1px solid var(--axis); border-radius: 99px; color: var(--ink2); white-space: nowrap; }
+.what a { display: block; font-weight: 600; overflow-wrap: anywhere; } .what small { color: var(--ink2); }
+.effect { display: grid; color: var(--ink2); font-variant-numeric: tabular-nums; } .effect b { color: var(--ink); font-weight: 600; }
+.verdict { justify-self: end; font-size: .8rem; font-weight: 600; color: var(--ink2); text-align: right; cursor: help; } .verdict.clear { color: var(--good); } .verdict.shared { color: #ffe173; }
+.ba .usual { stroke: var(--ink2); stroke-dasharray: 3 3; opacity: .7; } .ba .line { fill: none; stroke-linecap: round; }
 .empty { color: var(--ink2); }
 footer { margin-top: 2.5rem; color: var(--ink2); font-size: .82rem; max-width: 70ch; }
 #tip { position: fixed; z-index: 20; pointer-events: none; background: #0b1020f2; border: 1px solid var(--axis); border-radius: 10px;
@@ -112,6 +121,7 @@ footer { margin-top: 2.5rem; color: var(--ink2); font-size: .82rem; max-width: 7
   @keyframes grow { from { width: 0; } }
 }
 @media (max-width: 640px) {
+  #publications li { grid-template-columns: 1fr 140px; } #publications .what, #publications .when { grid-column: 1 / -1; } #publications .when { display: flex; gap: .7rem; } .verdict { grid-column: 1 / -1; justify-self: start; text-align: left; } .effect { order: -1; } .what, .when { order: -2; } .when { order: -3; }
   .hero { height: 88vh; } .headline { top: 4.2rem; } .zoom { display: none; } .time output { min-width: 5.6rem; }
   #tiles, .rings { grid-template-columns: repeat(2, 1fr); } .tile .spark { position: static; width: 100%; max-width: none; } #sync { display: none; } .filters { position: static; }
 }

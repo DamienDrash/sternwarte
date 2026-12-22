@@ -2,6 +2,8 @@
   <img src="assets/banner.svg" width="100%" alt="Sternwarte. Jeder GitHub-Stern ist ein Stern. Galaxie, Besucherverlauf, Frühwarnung, MCP-Server.">
 </p>
 
+<p align="center"><img src="sternwarte/static/icon-256.png" width="112" alt=""></p>
+
 <h1 align="center">Sternwarte</h1>
 
 <p align="center"><a href="README.md" lang="en">English</a> · <b>Deutsch</b></p>
@@ -36,8 +38,9 @@ Galaxie mit einem Sternbild je Repo. Der zweite ist Arbeit: was sich geändert h
 - **Eine Galaxie, die zählt:** ein heller Stern je GitHub-Stern, ein Sternbild je Repo, mit Zeitraffer. Ein Klick filtert die Seite.
 - **Verlauf über 14 Tage hinaus** für Aufrufe, Besucher, Klone, Quellen und beliebte Seiten.
 - **Unbekannt ist nicht null:** Fehlende Tage sind Lücken, und verglichen wird nur, wenn beide Wochen vollständig sind.
-- **14 Frühwarnregeln**, jede mit einem Vorschlag für den nächsten Schritt.
-- **MCP-Server mit sechs Nur-Lese-Werkzeugen**, über HTTPS mit OAuth für ChatGPT und Claude oder lokal über stdio.
+- **16 Frühwarnregeln**, jede mit einem Vorschlag für den nächsten Schritt.
+- **Veröffentlichungen und ihre Wirkung:** findet Listeneinträge auf GitHub, Hacker News, Feeds und Websites, die Besucher schicken, und vergleicht die Woche davor mit der Woche danach ([Einzelheiten](docs/PUBLICATIONS.md)).
+- **MCP-Server mit sieben Nur-Lese-Werkzeugen**, über HTTPS mit OAuth für ChatGPT und Claude oder lokal über stdio.
 - **Zwei getrennte Ports:** Das Dashboard bleibt im privaten Netz, öffentlich ist nur der MCP-Endpunkt.
 
 ## Ausprobieren

@@ -28,6 +28,27 @@ def who(star: dict) -> str | None:
     return None if star["login"].startswith("?") else star["login"]
 
 
+def _compare(values: list[int | None], width: float, least: int) -> dict | None:
+    """Seven days before (values 0 to 6) against the days from the event on (7 to 13), scaled to the days known.
+
+    `clear` means more than chance usually gives: `width` standard deviations of a count, and at least `least`.
+    """
+    before = [v for v in values[:7] if v is not None]
+    after = [v for v in values[7:14] if v is not None]
+    if len(before) < 4 or len(after) < 2:
+        return None
+    expected = sum(before) / len(before) * len(after)
+    extra = sum(after) - expected
+    noise = (max(expected, 1) * (1 + len(after) / len(before))) ** 0.5
+    return {
+        "before_per_day": round(sum(before) / len(before), 1),
+        "after_per_day": round(sum(after) / len(after), 1),
+        "days": len(after),
+        "extra": round(extra),
+        "clear": extra >= max(least, width * noise),
+    }
+
+
 class Metrics:
     def __init__(self, store: Store, now: datetime | None = None):
         self.store = store
@@ -37,6 +58,12 @@ class Metrics:
         self.names = {r["name"] for r in self.repos}
         self.traffic = [t for t in store.rows("select * from traffic order by day") if t["repo"] in self.names]
         self.stars = [s for s in store.rows("select * from stars order by starred_at") if s["repo"] in self.names]
+        self.publications = [
+            p
+            for p in store.rows("select * from publications order by published_at desc, reach desc")
+            if p["repo"] in self.names
+        ]
+        self._impact: list[dict] | None = None
         # Windows end at the newest complete day GitHub has reported for any repository.
         yesterday = _day(self.today - timedelta(days=1))
         known = [t["day"] for t in self.traffic if t["day"] <= yesterday]
@@ -151,6 +178,58 @@ class Metrics:
             if r["repo"] in self.names
         ]
 
+    # ---- publications --------------------------------------------------------------------------------
+
+    def impact(self) -> list[dict]:
+        """Each publication with the week before and after it. A coincidence in time, not a proof of a cause."""
+        if self._impact is None:
+            events: dict[str, list[tuple[date, str]]] = {}
+            for r in self.store.rows("select repo, tag, published_at from releases where published_at is not null"):
+                events.setdefault(r["repo"], []).append((date.fromisoformat(r["published_at"][:10]), r["tag"]))
+            for p in self.publications:
+                if p["published_at"]:
+                    at = date.fromisoformat(p["published_at"][:10])
+                    events.setdefault(p["repo"], []).append((at, p["url"]))
+            self._impact = [self._measure(p, events.get(p["repo"], [])) for p in self.publications]
+        return self._impact
+
+    def _measure(self, p: dict, events: list[tuple[date, str]]) -> dict:
+        repo = next(r for r in self.repos if r["name"] == p["repo"])
+        sent = [s["uniques"] for s in self.sources("referrer") if p["site"] and s["repo"] == p["repo"]
+                and s["name"].lower().removeprefix("www.") == p["site"]]  # fmt: skip
+        out = {k: p[k] for k in ("repo", "url", "source", "published_at", "dated", "reach", "comments")}
+        out |= {"title": clean(p["title"], 100), "visitors_sent_14d": max(sent, default=None), "verdict": "undated",
+                "visitors": None, "stars": None, "curve": None, "also": 0}  # fmt: skip
+        if not p["published_at"]:
+            return out
+        day = date.fromisoformat(p["published_at"][:10])
+        out["also"] = sum(abs((at - day).days) <= 3 for at, what in events if what != p["url"])
+        views = {t["day"]: t["uniques"] for t in self.traffic if t["repo"] == p["repo"] and t["kind"] == "views"}
+        given: dict[str, int] = {}
+        for s in self.stars:
+            if s["repo"] == p["repo"] and s["removed_at"] is None:
+                given[s["starred_at"][:10]] = given.get(s["starred_at"][:10], 0) + 1
+        born = date.fromisoformat(repo["created_at"][:10])
+
+        def series(known) -> list[int | None]:
+            days = [day + timedelta(days=i) for i in range(-7, 8)]
+            return [known(d) if born <= d <= self.end else None for d in days]
+
+        visitors, stars = series(lambda d: views.get(_day(d))), series(lambda d: given.get(_day(d), 0))
+        out["visitors"], out["stars"] = _compare(visitors, 3.0, 10), _compare(stars, 2.0, 3)
+        enough = any(v is not None for v in visitors)
+        out["curve"] = {"of": "visitors" if enough else "stars", "values": visitors if enough else stars}
+        measured = [m for m in (out["visitors"], out["stars"]) if m]
+        if (self.end - day).days < 2:
+            out["verdict"] = "early"
+        elif not measured:
+            out["verdict"] = "no_baseline"
+        elif any(m["clear"] for m in measured):
+            out["verdict"] = "shared" if out["also"] else "clear"
+        else:
+            out["verdict"] = "none"
+        return out
+
     # ---- early warnings ------------------------------------------------------------------------------
 
     def alerts(self) -> list[dict]:
@@ -165,6 +244,7 @@ class Metrics:
             self._traffic_alerts(repo, add)
             self._community_alerts(repo, add)
             self._maintenance_alerts(repo, add)
+            self._publication_alerts(repo["name"], add)
         return sorted(found, key=lambda a: SEVERITIES.index(a["severity"]))
 
     def _collector_alerts(self, add) -> None:
@@ -231,6 +311,21 @@ class Metrics:
             if days > 45:
                 add("notice", "release_old", name, repo["url"] + "/releases", days=days)
 
+    def _publication_alerts(self, name: str, add) -> None:
+        mine = [p for p in self.impact() if p["repo"] == name and p["published_at"]]
+        fresh = [p for p in mine if 0 <= _hours_since(p["published_at"], self.now) < 72]
+        if fresh:
+            add("chance", "publication_new", name, fresh[0]["url"], count=len(fresh), title=fresh[0]["title"])
+        worked = [p for p in mine if p["verdict"] == "clear" and _hours_since(p["published_at"], self.now) < 21 * 24]
+        if worked:
+
+            def extra(p: dict, field: str) -> int:
+                return max(0, (p[field] or {}).get("extra", 0))
+
+            best = max(worked, key=lambda p: (extra(p, "stars"), extra(p, "visitors")))
+            values = {"stars": extra(best, "stars"), "visitors": extra(best, "visitors")}
+            add("chance", "publication_worked", name, best["url"], title=best["title"], **values)
+
     # ---- payloads ------------------------------------------------------------------------------------
 
     def dashboard(self) -> dict:
@@ -261,6 +356,7 @@ class Metrics:
             "releases": [r for r in releases if r["repo"] in self.names],
             "referrers": self.sources("referrer"),
             "paths": self.sources("path"),
+            "publications": self.impact(),
             "alerts": self.alerts(),
         }
 
@@ -285,6 +381,11 @@ class Metrics:
                 "order by published_at desc",
                 week_ago,
             ),
+            "publications_14d": [
+                {k: v for k, v in p.items() if k != "curve"}
+                for p in self.impact()
+                if p["published_at"] and _hours_since(p["published_at"], self.now) < 14 * 24
+            ][:10],
             "top_referrers_14d": self.sources("referrer")[:8],
             "alerts": self.alerts(),
         }

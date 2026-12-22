@@ -6,7 +6,9 @@
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Sternwarte: GitHub repositories as a galaxy, with traffic history and early warnings.">
 <title>Sternwarte</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="icon-256.png" type="image/png" sizes="256x256">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -15,13 +17,14 @@
   <canvas id="sky" aria-hidden="true"></canvas>
   <div id="labels" aria-hidden="true"></div>
   <div class="bar">
-    <span class="brand"><img src="icon.svg" alt="" width="28" height="28">Sternwarte</span>
+    <span class="brand"><img src="icon-256.png" alt="" width="36" height="36">Sternwarte</span>
     <span class="right"><span id="sync"></span><button id="lang" type="button"></button></span>
   </div>
   <div class="headline">
     <p id="demo" class="demo" hidden></p>
     <h1><span id="count">0</span> <span data-t="stars"></span></h1>
     <p id="week"></p>
+    <p id="event"></p>
     <p class="hint" data-t="hint"></p>
   </div>
   <div class="time">
@@ -39,6 +42,7 @@
   <section><h2 data-t="alerts"></h2><ul id="alerts"></ul></section>
   <section><h2 data-t="figures"></h2><div id="tiles"></div></section>
   <section class="grid" id="charts"></section>
+  <section class="card"><h2 data-t="publications"></h2><p class="sub" data-t="publicationsSub"></p><div id="publications"></div></section>
   <section class="card"><h2 data-t="compare"></h2><p class="sub" data-t="compareSub"></p><div class="scroll" id="table"></div></section>
   <section class="grid" id="lists"></section>
   <footer data-t="foot"></footer>

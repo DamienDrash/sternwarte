@@ -1,4 +1,4 @@
-"""Command line: `sternwarte serve | collect | briefing | mcp | demo | hash`."""
+"""Command line: `sternwarte serve | collect | publication | briefing | mcp | demo | hash`."""
 
 import argparse
 import getpass
@@ -6,7 +6,7 @@ import json
 import logging
 import sys
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from . import __version__
@@ -16,6 +16,7 @@ from .github import GitHub
 from .mcp import serve_stdio
 from .metrics import Metrics
 from .oauth import OAuth, hash_passphrase
+from .publications import Publications, date_from_url
 from .store import Store
 from .web import DashboardHandler, McpHandler, make_server
 
@@ -64,6 +65,31 @@ def serve(config: Config) -> None:
     make_server((config.bind, config.port), DashboardHandler, config=config).serve_forever()
 
 
+def publication(config: Config, args: argparse.Namespace) -> None:
+    now = datetime.now(UTC)
+    with Store(config.db_path) as store:
+        names = {r["name"].lower(): r["name"] for r in store.rows("select name from repos where active=1")}
+        repo = names.get(args.repo.lower()) or sys.exit(
+            f"unknown repository; known: {', '.join(sorted(names.values()))}"
+        )
+        if not args.url.startswith(("https://", "http://")):
+            sys.exit("the address must start with https://")
+        if args.remove:
+            return store.run("delete from publications where repo=? and url=?", repo, args.url)
+        at = f"{args.date}T12:00:00Z" if args.date else date_from_url(args.url)
+        if not at:
+            sys.exit("--date YYYY-MM-DD is needed; only posts on X carry their date in the address")
+        store.run("delete from publications where repo=? and url=?", repo, args.url)
+        Publications(config, store, GitHub(), now).add(
+            repo,
+            args.url,
+            title=args.title or args.url.partition("//")[2],
+            published_at=at,
+            dated="exact",
+            origin="manual",
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="sternwarte", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sternwarte {__version__}")
@@ -71,6 +97,12 @@ def main() -> None:
     commands.add_parser("serve", help="dashboard, MCP endpoint and scheduled collection in one process")
     c = commands.add_parser("collect", help="collect once and exit")
     c.add_argument("--via-gh", action="store_true", help="use the signed-in GitHub CLI instead of a token")
+    p = commands.add_parser("publication", help="add a post or article that no source finds by itself")
+    p.add_argument("repo")
+    p.add_argument("url")
+    p.add_argument("--title", default="")
+    p.add_argument("--date", type=date.fromisoformat, help="day of publication, YYYY-MM-DD")
+    p.add_argument("--remove", action="store_true", help="delete the entry instead")
     commands.add_parser("briefing", help="print the daily briefing as JSON")
     commands.add_parser("mcp", help="MCP server over stdio, for clients on this computer")
     commands.add_parser("hash", help="read a passphrase and print its hash for STERNWARTE_PASSPHRASE_HASH")
@@ -83,6 +115,8 @@ def main() -> None:
         serve(config)
     elif args.command == "collect":
         sys.exit(collect(config, args.via_gh))
+    elif args.command == "publication":
+        publication(config, args)
     elif args.command == "briefing":
         with Store(config.db_path) as store:
             print(json.dumps(Metrics(store).briefing(), ensure_ascii=False, indent=2))

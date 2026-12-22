@@ -10,6 +10,8 @@ All settings are environment variables.
 | `STERNWARTE_INCLUDE_PRIVATE` | `false` | also observe private repositories; their names and issue titles then appear in the dashboard **and over MCP** |
 | `GITHUB_TOKEN_FILE` | empty | file with the token, read again before every collection |
 | `GITHUB_TOKEN` | empty | the token itself, if you prefer no file |
+| `STERNWARTE_FEEDS` | empty | RSS or Atom addresses to search for your repositories, separated by commas |
+| `X_BEARER_TOKEN_FILE`, `X_BEARER_TOKEN` | empty | token of the paid X API; without it X is not searched |
 | `STERNWARTE_DATA` | `data` | folder for the database and seven daily backups |
 | `STERNWARTE_INTERVAL_HOURS` | `6` | hours between collections, at least 1 |
 | `STERNWARTE_BIND` | `127.0.0.1` | address of both ports |
@@ -30,6 +32,7 @@ setting only when the port is reachable through `tailscale serve` alone.
 |---|---|
 | `sternwarte serve` | dashboard, MCP endpoint and scheduled collection in one process |
 | `sternwarte collect` | collects once; `--via-gh` uses the signed-in GitHub CLI instead of a token |
+| `sternwarte publication <repo> <url>` | adds a post or article by hand; `--date`, `--title`, `--remove` |
 | `sternwarte briefing` | prints the daily briefing as JSON |
 | `sternwarte mcp` | MCP over stdio |
 | `sternwarte hash` | turns a passphrase into its hash |

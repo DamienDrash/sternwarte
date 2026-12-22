@@ -91,6 +91,28 @@ export function spark(values, color) {
   return node;
 }
 
+/** Seven days before an event and the days after it; the dashed line is the average before. */
+export function beforeAfter({ values, average, color, label }) {
+  const top = Math.max(1, ...values.map((v) => v ?? 0));
+  const x = (i) => 5 + (i / (values.length - 1)) * 130;
+  const y = (v) => 40 - (v / top) * 30;
+  const node = svg("svg", { viewBox: "0 0 140 46", class: "ba", role: "img", "aria-label": label });
+  const defs = svg("defs");
+  const fill = gradient(defs, { x1: 0, x2: 0, y1: 5, y2: 40 }, [[0, color, 0.45], [1, color, 0]]);
+  node.append(defs, svg("line", { x1: x(7), x2: x(7), y1: 8, y2: 40, class: "stem" }), svg("path", { d: `M${x(7)},1l4,4l-4,4l-4,-4z`, fill: "var(--ink)" }));
+  if (average != null) node.append(svg("line", { x1: 5, x2: 135, y1: y(average), y2: y(average), class: "usual" }));
+  const part = (from, to, stroke, shade) => {
+    for (const run of runs(values.map((v, i) => (i >= from && i <= to ? v : null)), x, y)) {
+      if (run.length === 1) { node.append(svg("circle", { cx: run[0][0], cy: run[0][1], r: 2, fill: stroke })); continue; }
+      if (shade) node.append(svg("path", { d: area(run, 40), fill }));
+      node.append(svg("path", { d: curve(run), class: shade ? "glow" : "line", style: `--c:${color}`, stroke, "stroke-width": 2 }));
+    }
+  };
+  part(0, 7, "var(--other)", false);
+  part(7, 14, bright(color), true);
+  return node;
+}
+
 /** Rings of shares. groups: [{label, parts: [{name, color, value}]}]; `focus` brings one name to the front. */
 export function ringCard({ title, sub, groups, focus }) {
   const R = 60;
@@ -145,7 +167,7 @@ function scale(max) {
   return { step, top: step * Math.max(1, Math.ceil(max / step)) };
 }
 
-/** series: [{name, color, values: (number|null)[]}] over `days`; marks: [{day, label}] */
+/** series: [{name, color, values: (number|null)[]}] over `days`; marks: [{day, label, kind}] */
 export function lineCard({ title, sub, days, series, marks = [], wide = false, endLabels = false }) {
   const card = el("article", { class: wide ? "card wide" : "card" }, el("h2", {}, title), el("p", { class: "sub" }, sub));
   if (!days.length || !series.some((s) => s.values.some((v) => v != null))) {
@@ -176,7 +198,9 @@ export function lineCard({ title, sub, days, series, marks = [], wide = false, e
     const i = days.indexOf(mark.day);
     if (i < 0) continue;
     chart.append(svg("line", { x1: x(i), x2: x(i), y1: PAD.top, y2: floor, class: "stem" }));
-    chart.append(svg("path", { d: `M${x(i) - 5},${PAD.top - 9}h10l-5,8z`, fill: "var(--ink2)" }));
+    const own = mark.kind === "publication";
+    const shape = own ? `M${x(i)},${PAD.top - 13}l6,6l-6,6l-6,-6z` : `M${x(i) - 5},${PAD.top - 9}h10l-5,8z`;
+    chart.append(svg("path", { d: shape, fill: own ? "#ffe173" : "var(--ink2)" }));
   }
   const lines = [];
   for (const s of series) {
@@ -234,7 +258,7 @@ export function lineCard({ title, sub, days, series, marks = [], wide = false, e
       if (v != null) dots[k].setAttribute("cy", y(v));
       dots[k].setAttribute("cx", x(i));
     });
-    const released = marks.filter((m) => m.day === days[i]).map((m) => `▼ ${t("release")} ${m.label}`);
+    const released = marks.filter((m) => m.day === days[i]).map((m) => (m.kind === "publication" ? `◆ ${m.label}` : `▼ ${t("release")} ${m.label}`));
     const values = series.map((s) => [dot(s.color), `${s.name}: ${number(s.values[i])}`]);
     showTip(event, day(days[i], { weekday: "short", day: "numeric", month: "long" }), [...values, ...released]);
   };

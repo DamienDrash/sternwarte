@@ -92,10 +92,38 @@ def fill(store: Store, now: datetime, seed: int = 7) -> None:
               "watchers": stars // 20, "open_issues": 4, "open_prs": 1,
               "ci_failing": "CI" if name == "lunar-lint" else ""}],
         )  # fmt: skip
+    _publications(store, now)
     ok = {"last_ok": iso(now), "last_try": iso(now), "error": None}
     store.upsert(
         "sync", ("repo", "part"), [{"repo": "*", "part": "repos", **ok}, {"repo": "orbit-db", "part": "views", **ok}]
     )
+
+
+def _publications(store: Store, now: datetime) -> None:
+    """Placed where the simulated rush of a repository starts, elsewhere, or without a date."""
+    peaks = {}
+    for t in store.rows("select repo, day, max(uniques) from traffic where kind='views' group by repo"):
+        peaks[t["repo"]] = datetime.fromisoformat(t["day"] + "T12:00:00+00:00")
+    rows = [
+        ("orbit-db", "hackernews", "Show HN: A time-series database in one file", peaks["orbit-db"], 212, 87, "news.ycombinator.com"),
+        ("nebula-ui", "github", "example/awesome-components", peaks["nebula-ui"], 5400, None, ""),
+        ("pulsar-cli", "website", "Load tests without a cluster", peaks["pulsar-cli"], None, None, "blog.example.org"),
+        ("quasar-mcp", "x", "This little server knows every map", peaks["quasar-mcp"], 8100, 14, "t.co"),
+        ("orbit-db", "reddit", "What do you use for metrics on small devices?", now - timedelta(days=16), 41, 23, "reddit.com"),
+        ("comet-notes", "github", "example/awesome-swift-apps", now - timedelta(days=11), 1900, None, ""),
+        ("quasar-mcp", "github", "example/awesome-mcp", now - timedelta(days=2), 3300, None, ""),
+        ("pulsar-cli", "github", "example/awesome-go-tools", None, 760, None, ""),
+    ]  # fmt: skip
+    store.upsert(
+        "publications",
+        ("repo", "url"),
+        [
+            {"repo": repo, "url": f"https://example.org/demo/publication-{i}", "source": source, "title": title,
+             "published_at": iso(at - timedelta(days=1)) if at else None, "dated": "exact" if at else "unknown",
+             "reach": reach, "comments": comments, "site": site, "origin": "auto"}
+            for i, (repo, source, title, at, reach, comments, site) in enumerate(rows)
+        ],
+    )  # fmt: skip
 
 
 def build(target: Path) -> None:

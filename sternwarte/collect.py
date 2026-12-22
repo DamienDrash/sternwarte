@@ -1,10 +1,12 @@
 """One collection run: read GitHub, write SQLite. Each part fails on its own and is logged in `sync`."""
 
+import time
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from .config import Config
 from .github import GitHub, GitHubError
+from .publications import Publications, fetch
 from .store import Store
 
 INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -31,10 +33,13 @@ def counts_as_download(asset_name: str) -> bool:
 
 
 class Collector:
-    def __init__(self, config: Config, store: Store, github: GitHub, now: datetime | None = None):
+    def __init__(
+        self, config: Config, store: Store, github: GitHub, now: datetime | None = None, get=fetch, pause=time.sleep
+    ):
         self.config, self.store, self.github = config, store, github
         self.now = now or datetime.now(UTC)
         self.today = self.now.date()
+        self.publications = Publications(config, store, github, self.now, get, pause)
 
     def run(self) -> list[str]:
         """Returns the failures of this run as readable lines."""
@@ -44,6 +49,12 @@ class Collector:
             return failures
         for repo in repos:
             self._collect_repo(repo, failures)
+        # Last, because these are other people's services: whatever fails here costs no traffic figure.
+        for repo in repos:
+            for part, work in self.publications.parts(repo):
+                self._part(repo["name"], part, work, failures)
+        for address in self.config.feeds:
+            self._part("*", f"feed {address}", lambda a=address: self.publications.feed(a, repos), failures)
         return failures
 
     def _part(self, repo: str, part: str, work, failures: list[str]) -> bool:

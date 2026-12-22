@@ -1,6 +1,6 @@
 # MCP server
 
-Six tools, all read-only and marked so (`readOnlyHint`).
+Seven tools, all read-only and marked so (`readOnlyHint`).
 
 | Tool | Arguments | Answers |
 |---|---|---|
@@ -9,6 +9,7 @@ Six tools, all read-only and marked so (`readOnlyHint`).
 | `get_repository` | `repo`, `language` | one repository in depth, with referrers, releases and open issues |
 | `get_alerts` | `language` | what needs attention, with a suggested action |
 | `get_traffic` | `metric`, `days`, `repo` | views or clones per day, also beyond 14 days |
+| `get_publications` | `days`, `repo` | who published something, with visitors and stars before and after |
 | `get_new_stars` | `days`, `repo` | which repository got a star when |
 
 `language` is `de` (default) or `en` and concerns the texts of the warnings.
@@ -50,6 +51,6 @@ Settings → Connectors → **Add custom connector**, with the same address.
 - The database holds only SHA-256 digests of codes, tokens and client secrets, and the configuration a PBKDF2 hash.
 - To revoke all access, delete `data/oauth.db` and restart.
 
-What it does not cover: issue titles, logins and referrer names come from strangers and reach the model. They are shortened
+What it does not cover: titles of issues and publications, logins and referrer names come from strangers and reach the model. They are shortened
 and stripped of control characters, and the server tells the model not to follow them. That lowers the risk of prompt
 injection; it does not remove it. If your assistant also has tools that write, let it ask before it uses them.

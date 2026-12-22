@@ -2,6 +2,8 @@
   <img src="assets/banner.svg" width="100%" alt="Sternwarte. Every GitHub star is a star. Galaxy, traffic history, early warnings, MCP server.">
 </p>
 
+<p align="center"><img src="sternwarte/static/icon-256.png" width="112" alt=""></p>
+
 <h1 align="center">Sternwarte</h1>
 
 <p align="center"><b>English</b> · <a href="README.de.md" lang="de">Deutsch</a></p>
@@ -49,8 +51,10 @@ attention, and what to do about it.
 - **History beyond 14 days** for views, visitors, clones, referrers and popular pages.
 - **Unknown is not zero.** Days GitHub did not report show as gaps, and a comparison appears only when both weeks
   are complete.
-- **Early warnings with a next step**: 14 rules, from a drop in visitors to an issue nobody answered.
-- **An MCP server with six read-only tools**, over HTTPS with OAuth for ChatGPT and Claude, or over stdio.
+- **Early warnings with a next step**: 16 rules, from a drop in visitors to an issue nobody answered.
+- **Publications and their effect.** Finds list entries on GitHub, Hacker News, feeds and sites that send visitors, and
+  compares the week before with the week after. See [docs/PUBLICATIONS.md](docs/PUBLICATIONS.md).
+- **An MCP server with seven read-only tools**, over HTTPS with OAuth for ChatGPT and Claude, or over stdio.
 - **Two separate ports.** The dashboard stays in your private network; only the MCP endpoint needs to be public.
 - **Nothing to install besides Python 3.11 or Docker**: no runtime dependencies, no build step, no telemetry.
 - German and English, keyboard access for the charts, a table behind every line chart, reduced motion respected.
@@ -60,6 +64,7 @@ attention, and what to do about it.
 <p align="center">
   <img src="docs/images/dashboard.webp" width="100%" alt="Dashboard with demo data: warnings with suggested actions on top, below them tiles for stars, visitors, views, cloners, downloads, star rate, open issues and forks, each with its change against the week before.">
   <img src="docs/images/charts.webp" width="100%" alt="Charts with demo data: glowing curves of stars per repository, four rings with the share of each repository in stars, visitors, cloners and downloads, and daily views and clones with the highest day labelled.">
+  <img src="docs/images/publications.webp" width="100%" alt="Publications with demo data: each row shows date, source, title, a small curve of the week before and after, visitors and stars per day before and after, and a verdict such as clear rise or no rise visible.">
 </p>
 
 | Figure | What it tells you | Source |

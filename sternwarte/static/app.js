@@ -1,4 +1,4 @@
-import { barCard, dot, el, lineCard, ringCard, showTip, spark } from "./charts.js";
+import { barCard, beforeAfter, dot, el, lineCard, ringCard, showTip, spark } from "./charts.js";
 import { Galaxy } from "./galaxy.js";
 import { day, lang, number, t, toggleLang } from "./i18n.js";
 
@@ -98,16 +98,50 @@ function renderTiles() {
   );
 }
 
+/** Releases and publications of the chosen repository; for all of them together the marks would cover the chart. */
+function marks() {
+  if (!state.repo) return [];
+  const mine = (rows, label, kind) => rows.filter((r) => r.repo === state.repo && r.published_at).map((r) => ({ day: r.published_at.slice(0, 10), label: label(r), kind }));
+  return [...mine(data.releases, (r) => r.tag, "release"), ...mine(data.publications, (p) => p.title, "publication")];
+}
+
+function renderPublications() {
+  const shown = data.publications.filter((p) => !state.repo || p.repo === state.repo);
+  const change = (label, m) => (m ? el("span", {}, `${label} `, el("b", { class: m.clear ? "up" : "" }, `${number(m.before_per_day)} → ${number(m.after_per_day)}`)) : null);
+  const row = (p) => {
+    const slot = data.repos.find((r) => r.name === p.repo).slot;
+    const facts = [
+      p.reach == null ? null : t("reach")[p.source === "github" ? "github" : p.source === "x" ? "x" : "points"](number(p.reach)),
+      p.comments ? t("comments", number(p.comments)) : null,
+      p.visitors_sent_14d == null ? null : t("sent", number(p.visitors_sent_14d)),
+      p.dated === "seen" ? t("firstSeen") : null,
+    ].filter(Boolean);
+    const measured = p.curve && p[p.curve.of];
+    return el("li", {},
+      el("div", { class: "when" }, el("b", {}, p.published_at ? day(p.published_at) : t("never")), el("span", { class: `source ${p.source}` }, t("source")[p.source] ?? p.source)),
+      el("div", { class: "what" },
+        el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" }, p.title === t("source")[p.source] ? t("posts", p.title) : p.title || p.url),
+        el("small", {}, dot(color(slot)), [p.repo, ...facts].join(" · "))),
+      p.curve ? beforeAfter({ values: p.curve.values, average: measured?.before_per_day, color: COLORS[p.curve.of === "stars" ? 3 : 1], label: t("curve", t(p.curve.of === "stars" ? "kStars" : "visitors")) }) : el("span"),
+      el("div", { class: "effect" }, change(t("visitors"), p.visitors), change(t("kStars"), p.stars)),
+      el("span", { class: `verdict ${p.verdict}`, title: t("verdictWhy")[p.verdict] }, t("verdict")[p.verdict]));
+  };
+  const dated = shown.filter((p) => p.published_at);
+  const rest = [...dated.slice(8), ...shown.filter((p) => !p.published_at)];
+  $("publications").replaceChildren(
+    ...(shown.length ? [] : [el("p", { class: "empty" }, t("noPublications"))]),
+    el("ul", {}, ...dated.slice(0, 8).map(row)),
+    ...(rest.length ? [el("details", { open: !dated.length }, el("summary", {}, t("morePublications", rest.length)), el("ul", {}, ...rest.map(row)))] : []),
+  );
+}
+
 function trafficCard(kind, title, sub, names) {
   const rows = data.traffic.filter((r) => r.kind === kind && (!state.repo || r.repo === state.repo));
   const days = rows.length ? dayList(rows[0].day) : [];
   const by = Map.groupBy(rows, (r) => r.day);
   const sum = (d, field) => by.get(d)?.reduce((n, r) => n + r[field], 0) ?? null;
-  const marks = state.repo
-    ? data.releases.filter((r) => r.repo === state.repo && r.published_at).map((r) => ({ day: r.published_at.slice(0, 10), label: r.tag }))
-    : [];
   return lineCard({
-    title, sub, days, marks,
+    title, sub, days, marks: marks(),
     series: [
       { name: names[0], color: COLORS[0], values: days.map((d) => sum(d, "count")) },
       { name: names[1], color: COLORS[1], values: days.map((d) => sum(d, "uniques")) },
@@ -129,7 +163,7 @@ function renderCharts() {
     });
   const share = (label, value) => ({ label, parts: data.repos.map((r) => ({ name: r.name, color: color(r.slot), value: value(r.summary) ?? 0 })) });
   const cards = [
-    lineCard({ title: t("cStars"), sub: t("cStarsSub"), days, series, wide: true, endLabels: true }),
+    lineCard({ title: t("cStars"), sub: t("cStarsSub"), days, series, marks: marks(), wide: true, endLabels: true }),
     ringCard({
       title: t("cShare"), sub: t("cShareSub"), focus: state.repo,
       groups: [share(t("kStars"), (s) => s.stars), share(t("kVisitors"), (s) => s.visitors.last7), share(t("kCloners"), (s) => s.cloners.last7), share(t("kDownloads"), (s) => s.downloads)],
@@ -181,6 +215,11 @@ function renderHero(ms = Number(galaxyTime())) {
   $("count").textContent = number(total);
   $("when").textContent = day(ms, { day: "numeric", month: "short", year: "numeric" });
   $("week").textContent = t("week", summary().stars_7d);
+  const news = playing && data.publications.find((p) => {
+    const age = (ms - Date.parse(p.published_at)) / DAY;
+    return age >= 0 && age < 5 && (!state.repo || p.repo === state.repo);
+  });
+  $("event").textContent = news ? `◆ ${news.repo}: ${news.title}` : "";
   $("play").textContent = t(playing ? "stop" : "play");
 }
 const galaxyTime = () => galaxy.start + ((galaxy.end - galaxy.start) * $("slider").value) / 1000;
@@ -223,6 +262,7 @@ function render() {
   renderAlerts();
   renderTiles();
   renderCharts();
+  renderPublications();
   renderTable();
   renderLists();
 }
