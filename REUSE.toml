@@ -1,0 +1,7 @@
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Damien Frigewski and the Sternwarte contributors"
+SPDX-License-Identifier = "Apache-2.0"

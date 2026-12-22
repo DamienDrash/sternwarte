@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to Sternwarte. The project follows [Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+## Sternwarte v0.1.0 — 2026-12-22
+
+Stage: alpha
+
+### Added
+- Collector for stars, traffic, referrers, popular pages, releases, issues and CI state, with SQLite storage
+- Dashboard in German and English with a WebGL galaxy, time lapse, key figures, charts and comparison table
+- 14 early-warning rules with a suggested action
+- MCP server with six read-only tools, over stdio and over HTTPS with OAuth 2.1
+- Static demo with simulated data

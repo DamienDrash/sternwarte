@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sternwarte"
+version = "0.1.0"
+description = "Self-hosted observatory for your GitHub repositories: a star galaxy, traffic history, early warnings and an MCP server for daily briefings."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Damien Frigewski" }]
+keywords = ["github", "dashboard", "traffic", "stars", "mcp", "self-hosted"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/DamienDrash/sternwarte"
+Changelog = "https://github.com/DamienDrash/sternwarte/blob/main/CHANGELOG.md"
+
+[project.scripts]
+sternwarte = "sternwarte.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "S603", "S607", "S608"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E501"]
+"sternwarte/demo.py" = ["S311", "E501"]
+"sternwarte/texts.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,15 @@
+# Contributing
+
+Ideas and bug reports are welcome as issues, changes as pull requests.
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run sternwarte demo site && python3 -m http.server -d site
+```
+
+- No runtime dependencies. If a change seems to need one, open an issue first.
+- A new warning needs a rule, texts in both languages, a line in `docs/ALERTS.md` and a test.
+- Never commit real traffic figures or other people's logins; the demo generates simulated ones.
+- Contributions are licensed under Apache-2.0.

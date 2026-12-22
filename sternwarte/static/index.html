@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Sternwarte: GitHub repositories as a galaxy, with traffic history and early warnings.">
+<title>Sternwarte</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="hero" id="hero">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div class="bar">
+    <span class="brand"><img src="icon.svg" alt="" width="28" height="28">Sternwarte</span>
+    <span class="right"><span id="sync"></span><button id="lang" type="button"></button></span>
+  </div>
+  <div class="headline">
+    <p id="demo" class="demo" hidden></p>
+    <h1><span id="count">0</span> <span data-t="stars"></span></h1>
+    <p id="week"></p>
+    <p class="hint" data-t="hint"></p>
+  </div>
+  <div class="time">
+    <button id="play" type="button"></button>
+    <input id="slider" type="range" min="0" max="1000" value="1000">
+    <output id="when"></output>
+    <span class="zoom"><button id="out" type="button">−</button><button id="in" type="button">+</button></span>
+  </div>
+</header>
+<main>
+  <nav class="filters" id="filters">
+    <div id="repos" role="group"></div>
+    <div id="ranges" role="group"></div>
+  </nav>
+  <section><h2 data-t="alerts"></h2><ul id="alerts"></ul></section>
+  <section><h2 data-t="figures"></h2><div id="tiles"></div></section>
+  <section class="grid" id="charts"></section>
+  <section class="card"><h2 data-t="compare"></h2><p class="sub" data-t="compareSub"></p><div class="scroll" id="table"></div></section>
+  <section class="grid" id="lists"></section>
+  <footer data-t="foot"></footer>
+</main>
+<div id="tip" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<p align="center">
+  <img src="assets/banner.svg" width="100%" alt="Sternwarte. Jeder GitHub-Stern ist ein Stern. Galaxie, Besucherverlauf, Frühwarnung, MCP-Server.">
+</p>
+
+<h1 align="center">Sternwarte</h1>
+
+<p align="center"><a href="README.md" lang="en">English</a> · <b>Deutsch</b></p>
+
+<p align="center">
+  Eine selbst gehostete Sternwarte für deine GitHub-Repos: eine Galaxie, in der jeder Stern ein echter ist,<br>
+  Zahlen über GitHubs 14 Tage hinaus, Warnungen mit Handlungsvorschlag und ein MCP-Server für dein tägliches Briefing.
+</p>
+
+<p align="center">
+  <a href="https://damiendrash.github.io/sternwarte/"><b>Live-Demo</b></a> ·
+  <a href="docs/DEPLOYMENT.md">Einrichtung</a> ·
+  <a href="docs/MCP.md">ChatGPT und Claude</a> ·
+  <a href="docs/ALERTS.md">Frühwarnregeln</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/time-lapse.webp" width="100%" alt="Animation: Der Zeitraffer spielt die Geschichte von sieben Demo-Repos ab. Sterne blitzen nacheinander auf und sammeln sich zu farbigen Sternbildern um den hellen Kern einer Spiralgalaxie.">
+</p>
+<p align="center"><sub>Zeitraffer mit simulierten Demo-Daten · von der laufenden Seite aufgenommen, 2026-12-22</sub></p>
+
+GitHub zeigt Besucherzahlen nur 14 Tage lang und nur je Repo, danach sind sie weg. Die Sternwarte holt sie alle sechs
+Stunden ab, bewahrt sie in einer SQLite-Datei auf und zeigt alle Repos auf einer Seite. Der erste Blick ist Freude: eine
+Galaxie mit einem Sternbild je Repo. Der zweite ist Arbeit: was sich geändert hat, was jetzt wichtig ist und was du tun kannst.
+
+> [!NOTE]
+> **Stufe Alpha, erste Version vom 2026-12-22.** Schnittstellen können sich noch ändern. Alle bekannten Lücken stehen in der
+> [englischen README](README.md#development-status), die auch sonst die ausführlichere ist.
+
+## Auf einen Blick
+
+- **Eine Galaxie, die zählt:** ein heller Stern je GitHub-Stern, ein Sternbild je Repo, mit Zeitraffer. Ein Klick filtert die Seite.
+- **Verlauf über 14 Tage hinaus** für Aufrufe, Besucher, Klone, Quellen und beliebte Seiten.
+- **Unbekannt ist nicht null:** Fehlende Tage sind Lücken, und verglichen wird nur, wenn beide Wochen vollständig sind.
+- **14 Frühwarnregeln**, jede mit einem Vorschlag für den nächsten Schritt.
+- **MCP-Server mit sechs Nur-Lese-Werkzeugen**, über HTTPS mit OAuth für ChatGPT und Claude oder lokal über stdio.
+- **Zwei getrennte Ports:** Das Dashboard bleibt im privaten Netz, öffentlich ist nur der MCP-Endpunkt.
+
+## Ausprobieren
+
+Mit der [GitHub CLI](https://cli.github.com), bei der du schon angemeldet bist:
+
+```bash
+git clone https://github.com/DamienDrash/sternwarte && cd sternwarte
+export STERNWARTE_OWNER=dein-github-name
+python3 -m sternwarte collect --via-gh
+python3 -m sternwarte serve
+```
+
+Danach <http://127.0.0.1:8080> öffnen. Für den Dauerbetrieb auf einem Server: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Lizenz
+
+[Apache License 2.0](LICENSE). Kein Produkt von GitHub, OpenAI oder Anthropic.

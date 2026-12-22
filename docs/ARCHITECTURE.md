@@ -1,0 +1,25 @@
+# Architecture
+
+| Module | Job |
+|---|---|
+| `github.py` | GET requests with a token, without one, or through `gh` |
+| `collect.py` | one collection run; every part fails on its own and is logged in the table `sync` |
+| `store.py` | SQLite schema, upserts, backup |
+| `metrics.py`, `texts.py` | figures, windows, warnings, briefing |
+| `mcp.py` | JSON-RPC and tools, independent of the transport |
+| `oauth.py` | authorization server for one person |
+| `web.py` | two HTTP servers with separate handlers |
+| `static/` | the page: `galaxy.js` (WebGL 2), `charts.js` (SVG), `app.js`, `i18n.js` |
+
+## Decisions
+
+- **No dependencies at runtime.** The service holds a token and has a public port. What is not there needs no updates.
+- **Two ports instead of one with rules.** A mistake in the proxy cannot expose the dashboard, because the public handler
+  does not know its routes. A test checks this.
+- **Unknown is not zero.** GitHub leaves out days without traffic and reports late. A missing day in a successful answer
+  counts as zero from the third day on; before that it stays unknown. A stored count is never replaced by zero.
+- **Stars from the list, not from snapshots.** The list of stargazers carries dates, so the history is complete from the
+  first day. Stars taken back later are kept with the date they disappeared and are no longer counted.
+- **A star's place depends on its repository and its order**, not on chance, so the sky looks the same on every visit.
+  The dust and the background are decoration, and the page says so.
+- **Up to 60 stars, a repository is drawn as a constellation**: each star is tied to the nearest older one.

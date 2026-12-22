@@ -1,0 +1,9 @@
+# Only the MCP endpoint and its OAuth pages are public. The dashboard is not reachable through this block.
+example.org {
+	@sternwarte path /sternwarte/mcp /sternwarte/oauth/* /sternwarte/.well-known/* /.well-known/oauth-protected-resource/sternwarte /.well-known/oauth-protected-resource/sternwarte/* /.well-known/oauth-authorization-server/sternwarte /.well-known/openid-configuration/sternwarte
+	handle @sternwarte {
+		reverse_proxy sternwarte:8081 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

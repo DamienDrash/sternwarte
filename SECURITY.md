@@ -1,0 +1,15 @@
+# Security
+
+Please report vulnerabilities privately through
+[GitHub → Security → Report a vulnerability](https://github.com/DamienDrash/sternwarte/security/advisories/new), not as a
+public issue. You get an answer within 7 days. Only the newest version is supported.
+
+| Threat | Protection |
+|---|---|
+| Stolen GitHub token | needs read permissions only; read from a file, never logged, never sent anywhere but `api.github.com` |
+| Dashboard becomes public | own port, bound to the host in the example setup; the public handler has no dashboard routes |
+| Stranger connects to the MCP endpoint | OAuth with PKCE and a passphrase; redirects only to ChatGPT and Claude; attempts limited |
+| Stolen database | codes, tokens and client secrets are stored as digests |
+| Text by strangers in issue titles or logins | rendered as text, never as HTML; strict Content-Security-Policy; towards the model see [docs/MCP.md](docs/MCP.md#what-protects-the-endpoint) |
+
+No external security review has taken place.

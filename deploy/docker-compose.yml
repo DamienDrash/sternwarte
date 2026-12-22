@@ -1,0 +1,25 @@
+# Sternwarte behind a reverse proxy. Copy to the server together with .env (see docs/DEPLOYMENT.md).
+services:
+  sternwarte:
+    build: ..
+    image: sternwarte
+    container_name: sternwarte
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GITHUB_TOKEN_FILE: /run/sternwarte/github_token
+    ports:
+      - "127.0.0.1:8151:8080" # dashboard: this host only, published with `tailscale serve`
+    volumes:
+      - ./data:/data
+      - ./secrets:/run/sternwarte:ro
+    networks: [web] # the proxy reaches the MCP port 8081 here
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+
+networks:
+  web:
+    external: true
