@@ -28,8 +28,10 @@ sternwarte collect` collects at once.
 ## 3. Dashboard in the Private Network
 
 ```bash
-tailscale serve --bg --https=8444 http://127.0.0.1:8151
+tailscale serve --bg --https=8000 http://127.0.0.1:8151
 ```
+
+Use any port that is free and that your tailnet policy allows; a port the policy blocks looks like a timeout.
 
 If other people share your tailnet, set `STERNWARTE_ALLOWED_LOGINS`.
 

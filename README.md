@@ -112,7 +112,7 @@ follow **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 The token is a fine-grained one with **Administration: read** (GitHub demands it for traffic), **Actions: read**,
 **Issues: read** and **Pull requests: read**. Sternwarte only sends GET requests; there is no code that writes to GitHub.
-Without a token it still shows stars, releases and issues.
+Without a token it still counts stars and shows releases and issues, but the galaxy gets no new stars: GitHub names stargazers only to signed-in clients.
 
 ## How It Works
 

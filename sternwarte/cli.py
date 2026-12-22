@@ -41,7 +41,7 @@ def serve(config: Config) -> None:
     if not config.owner:
         sys.exit("STERNWARTE_OWNER is not set")
     if not config.token:
-        log.warning("no GitHub token: stars, releases and issues only, no traffic")
+        log.warning("no GitHub token: star counts, releases and issues only, no new stars in the galaxy, no traffic")
     stop = threading.Event()
 
     def loop() -> None:

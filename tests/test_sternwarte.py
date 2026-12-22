@@ -72,6 +72,16 @@ def collect(store, now=NOW, **answers):
     return Collector(config(), store, FakeGitHub(**answers), now).run()
 
 
+def test_without_a_token_the_list_of_stargazers_is_not_requested():
+    store = Store(":memory:")
+    github = FakeGitHub(stargazers=AssertionError("GitHub answers 401 here"))
+    github.authenticated = False
+    collector = Collector(config(), store, github, NOW)
+    collector.run()
+    assert store.rows("select count(*) n from stars")[0]["n"] == 0
+    assert store.rows("select stars from repos where name='alpha'")[0]["stars"] == 2
+
+
 def star(login, days):
     return {"user": {"login": login}, "starred_at": ago(days)}
 

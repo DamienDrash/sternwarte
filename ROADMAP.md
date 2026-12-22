@@ -12,7 +12,7 @@
 - [x] **M2.2 Key figures, charts, comparison** — `docs/images/dashboard.webp`
 
 ## M3 · Operation · Gewicht 30 · erfüllt: 0
-- [ ] **M3.1 Running on a server** ⚙
+- [~] **M3.1 Running on a server** ⚙ — the container is healthy and the dashboard is served in the tailnet; the public MCP route is still missing
 - [ ] **M3.2 Read-only token in place** 👤
 - [ ] **M3.3 Connected to ChatGPT, first briefing** 👤
 

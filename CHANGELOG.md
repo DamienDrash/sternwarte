@@ -4,6 +4,10 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 
 ## Unreleased
 
+### Fixed
+- Without a token the collector no longer asks for the list of stargazers, which GitHub refuses with 401
+- The image starts when the checkout was made under a strict umask
+
 ## Sternwarte v0.1.0 — 2026-12-22
 
 Stage: alpha

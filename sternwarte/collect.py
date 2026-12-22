@@ -94,11 +94,12 @@ class Collector:
     def _collect_repo(self, repo: dict, failures: list[str]) -> None:
         name = repo["name"]
         base = f"/repos/{self.config.owner}/{name}"
-        self._part(name, "stars", lambda: self._stars(name, base), failures)
         self._part(name, "releases", lambda: self._releases(name, base), failures)
         self._part(name, "issues", lambda: self._issues(name, base), failures)
         if self.github.authenticated:
-            # Without a token GitHub allows 60 requests an hour, so only the parts above run then.
+            # Without a token GitHub allows 60 requests an hour and refuses the list of stargazers (401).
+            # The number of stars still arrives with the list of repositories.
+            self._part(name, "stars", lambda: self._stars(name, base), failures)
             self._part(name, "details", lambda: self._details(name, base, repo["default_branch"]), failures)
             for kind in ("views", "clones"):
                 self._part(name, kind, lambda kind=kind: self._traffic(name, base, kind, repo["created_at"]), failures)
