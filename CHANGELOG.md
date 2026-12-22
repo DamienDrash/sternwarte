@@ -4,6 +4,14 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 
 ## Unreleased
 
+### Added
+- Rings with the share of each repository in stars, visitors, cloners and downloads
+- Small curves of the last 14 days in the key figures
+
+### Changed
+- Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
+- Charts on a phone are drawn narrower, so their text stays readable
+
 ### Fixed
 - Without a token the collector no longer asks for the list of stargazers, which GitHub refuses with 401
 - The image starts when the checkout was made under a strict umask

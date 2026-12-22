@@ -1,4 +1,4 @@
-import { barCard, dot, el, lineCard, showTip } from "./charts.js";
+import { barCard, dot, el, lineCard, ringCard, showTip, spark } from "./charts.js";
 import { Galaxy } from "./galaxy.js";
 import { day, lang, number, t, toggleLang } from "./i18n.js";
 
@@ -69,18 +69,29 @@ function renderAlerts() {
 
 function renderTiles() {
   const s = summary();
-  const tile = (label, value, sub, cls = "") => el("div", { class: "tile" }, el("span", {}, label), el("strong", {}, value), el("small", { class: cls }, sub));
-  const week = (label, pair, neutral) => {
-    const a = arrow(pair.last7, pair.previous7);
-    return tile(label, number(pair.last7), a ? `${a.text} ${t("vsWeek")}` : t("noCompare"), neutral ? "" : a?.cls); // clones are mostly CI: no good or bad
+  const tile = (label, value, sub, cls = "", curve = null) =>
+    el("div", { class: "tile" }, el("span", {}, label), el("strong", {}, value), el("small", { class: cls }, sub), curve);
+  const end = Date.parse(data.window_end);
+  const recent = Array.from({ length: 14 }, (_, i) => new Date(end - (13 - i) * DAY).toISOString().slice(0, 10));
+  const mine = (r) => !state.repo || r.repo === state.repo;
+  const daily = (rows, field, slot) => {
+    const by = Map.groupBy(rows.filter(mine), (r) => r.day);
+    return spark(recent.map((d) => by.get(d)?.reduce((n, r) => n + r[field], 0) ?? null), COLORS[slot]);
   };
-  const gained = (label, total, plus) => tile(label, number(total), plus == null ? t("noCompare") : `${plus > 0 ? "▲ +" : "±"}${number(plus)} ${t("in7")}`, plus > 0 ? "up" : "");
+  const traffic = (kind) => data.traffic.filter((r) => r.kind === kind);
+  const stars = data.stars.filter(mine).map((r) => r.at.slice(0, 10));
+  const starCurve = spark(recent.map((d) => stars.filter((s) => s <= d).length), COLORS[3]);
+  const week = (label, pair, curve, neutral) => {
+    const a = arrow(pair.last7, pair.previous7);
+    return tile(label, number(pair.last7), a ? `${a.text} ${t("vsWeek")}` : t("noCompare"), neutral ? "" : a?.cls, curve); // clones are mostly CI: no good or bad
+  };
+  const gained = (label, total, plus, curve) => tile(label, number(total), plus == null ? t("noCompare") : `${plus > 0 ? "▲ +" : "±"}${number(plus)} ${t("in7")}`, plus > 0 ? "up" : "", curve);
   $("tiles").replaceChildren(
-    gained(t("kStars"), s.stars, s.stars_7d),
-    week(t("kVisitors"), s.visitors),
-    week(t("kViews"), s.views),
-    week(t("kCloners"), s.cloners, true),
-    gained(t("kDownloads"), s.downloads, s.downloads_7d),
+    gained(t("kStars"), s.stars, s.stars_7d, starCurve),
+    week(t("kVisitors"), s.visitors, daily(traffic("views"), "uniques", 1)),
+    week(t("kViews"), s.views, daily(traffic("views"), "count", 0)),
+    week(t("kCloners"), s.cloners, daily(traffic("clones"), "uniques", 6), true),
+    gained(t("kDownloads"), s.downloads, s.downloads_7d, daily(data.downloads, "downloads", 2)),
     tile(t("kRate"), s.conversion14 == null ? t("never") : `${number(s.conversion14)} %`, t("rateSub")),
     tile(t("kIssues"), number(s.open_issues), t("prs", s.open_prs)),
     gained(t("kForks"), s.forks, s.forks_7d),
@@ -116,8 +127,13 @@ function renderCharts() {
       let i = 0;
       return { name: r.name, color: color(r.slot), values: days.map((d) => { while (mine[i] <= d) i++; return i; }) };
     });
+  const share = (label, value) => ({ label, parts: data.repos.map((r) => ({ name: r.name, color: color(r.slot), value: value(r.summary) ?? 0 })) });
   const cards = [
     lineCard({ title: t("cStars"), sub: t("cStarsSub"), days, series, wide: true, endLabels: true }),
+    ringCard({
+      title: t("cShare"), sub: t("cShareSub"), focus: state.repo,
+      groups: [share(t("kStars"), (s) => s.stars), share(t("kVisitors"), (s) => s.visitors.last7), share(t("kCloners"), (s) => s.cloners.last7), share(t("kDownloads"), (s) => s.downloads)],
+    }),
     trafficCard("views", t("cViews"), t("cViewsSub"), [t("views"), t("visitors")]),
     trafficCard("clones", t("cClones"), t("cClonesSub"), [t("clones"), t("cloners")]),
   ];
@@ -156,7 +172,7 @@ function renderLists() {
   };
   $("lists").replaceChildren(
     barCard({ title: t("referrers"), sub: t("referrersSub"), rows: top(data.referrers, (r) => r.name) }),
-    barCard({ title: t("paths"), sub: t("pathsSub"), rows: top(data.paths, (r) => r.name.replace(/^\/[^/]+\/(?=.)/, "")) }),
+    barCard({ title: t("paths"), sub: t("pathsSub"), tone: "warm", rows: top(data.paths, (r) => r.name.replace(/^\/[^/]+\/(?=.)/, "")) }),
   );
 }
 
@@ -240,6 +256,7 @@ $("in").addEventListener("click", () => galaxy.zoom(0.8));
 $("out").addEventListener("click", () => galaxy.zoom(1.25));
 $("lang").addEventListener("click", () => { toggleLang(); render(); });
 addEventListener("hashchange", () => { readHash(); render(); });
+matchMedia("(max-width: 699px)").addEventListener("change", () => data && render());
 load().catch((error) => {
   console.error(error);
   $("alerts").replaceChildren(el("li", {}, el("span", { class: "badge critical" }, "⛔"), el("strong", {}, t("failed"))));

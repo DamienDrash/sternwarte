@@ -59,6 +59,7 @@ attention, and what to do about it.
 
 <p align="center">
   <img src="docs/images/dashboard.webp" width="100%" alt="Dashboard with demo data: warnings with suggested actions on top, below them tiles for stars, visitors, views, cloners, downloads, star rate, open issues and forks, each with its change against the week before.">
+  <img src="docs/images/charts.webp" width="100%" alt="Charts with demo data: glowing curves of stars per repository, four rings with the share of each repository in stars, visitors, cloners and downloads, and daily views and clones with the highest day labelled.">
 </p>
 
 | Figure | What it tells you | Source |
