@@ -92,6 +92,14 @@ def fill(store: Store, now: datetime, seed: int = 7) -> None:
               "watchers": stars // 20, "open_issues": 4, "open_prs": 1,
               "ci_failing": "CI" if name == "lunar-lint" else ""}],
         )  # fmt: skip
+    for name, level in (("quasar-mcp", 40), ("lunar-lint", 12)):
+        rows = []
+        for back in range(30, 0, -1):
+            known = round(level * rng.uniform(0.3, 0.6))
+            other = round(level * rng.uniform(0.4, 1.1) * (5 if back in (12, 25) else 1))
+            day = (today - timedelta(days=back)).isoformat()
+            rows.append({"repo": name, "day": day, "downloads": known + other, "with_system": known})
+        store.upsert("pypi", ("repo", "day"), rows)
     _publications(store, now)
     ok = {"last_ok": iso(now), "last_try": iso(now), "error": None}
     store.upsert(

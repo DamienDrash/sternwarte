@@ -63,6 +63,7 @@ class Metrics:
             for p in store.rows("select * from publications order by published_at desc, reach desc")
             if p["repo"] in self.names
         ]
+        self.pypi = [p for p in store.rows("select * from pypi order by day") if p["repo"] in self.names]
         self._impact: list[dict] | None = None
         # Windows end at the newest complete day GitHub has reported for any repository.
         yesterday = _day(self.today - timedelta(days=1))
@@ -130,6 +131,29 @@ class Metrics:
                 return None  # a sum without this repository would pass for the change of all
         return total if found else None
 
+    def pypi_downloads(self, repo: str | None = None) -> dict | None:
+        """Sums up to the newest day PyPIStats has reported; None without a package. It leaves out days without any."""
+        rows = [p for p in self.pypi if repo is None or p["repo"] == repo]
+        if not rows:
+            return None
+        end = date.fromisoformat(rows[-1]["day"])
+
+        def total(field: str, days: int, back: int = 0) -> int:
+            lo, hi = _day(end - timedelta(days=back + days - 1)), _day(end - timedelta(days=back))
+            return sum(p[field] for p in rows if lo <= p["day"] <= hi)
+
+        first: dict[str, str] = {}
+        for p in rows:
+            first.setdefault(p["repo"], p["day"])
+        comparable = min(first.values()) <= _day(end - timedelta(days=13))
+        return {
+            "until": _day(end),
+            "last7": total("downloads", 7),
+            "previous7": total("downloads", 7, 7) if comparable else None,
+            "last30": total("downloads", 30),
+            "last30_with_system": total("with_system", 30),
+        }
+
     # ---- per repository and totals -------------------------------------------------------------------
 
     def summary(self, repo: str | None = None) -> dict:
@@ -161,6 +185,7 @@ class Metrics:
             "watchers": sum(r["watchers"] or 0 for r in rows),
             "downloads": sum(r["downloads"] or 0 for r in releases),
             "downloads_7d": self.snapshot_delta("downloads", 7, repo),
+            "pypi": self.pypi_downloads(repo),
             "open_issues": sum(r["open_issues"] or 0 for r in rows),
             "open_prs": sum(r["open_prs"] or 0 for r in rows),
             "conversion14": round(100 * stars14 / visitors14, 1) if visitors14 else None,
@@ -362,6 +387,7 @@ class Metrics:
                 for s in self.store.rows("select repo, day, downloads from snapshots order by day")
                 if s["repo"] in self.names
             ],
+            "pypi": self.pypi,
             "releases": [r for r in releases if r["repo"] in self.names],
             "referrers": self.sources("referrer"),
             "paths": self.sources("path"),

@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from .config import Config
 from .github import GitHub, GitHubError
 from .publications import Publications, fetch
+from .pypi import PyPI
 from .store import Store
 
 INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -41,6 +42,7 @@ class Collector:
         self.now = now or datetime.now(UTC)
         self.today = self.now.date()
         self.publications = Publications(config, store, github, self.now, get, pause)
+        self.pypi = PyPI(config, store, self.now, get, pause)
 
     def run(self) -> list[str]:
         """Returns the failures of this run as readable lines."""
@@ -54,6 +56,8 @@ class Collector:
         for repo in repos:
             for part, work in self.publications.parts(repo):
                 self._part(repo["name"], part, work, failures)
+            if self.pypi.due(repo):
+                self._part(repo["name"], "pypi", lambda r=repo: self.pypi.collect(r), failures)
         for address in self.config.feeds:
             self._part("*", f"feed {address}", lambda a=address: self.publications.feed(a, repos), failures)
         return failures

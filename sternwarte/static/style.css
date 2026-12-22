@@ -61,6 +61,7 @@ section { margin-top: 1.8rem; }
 #tiles { display: grid; gap: .8rem; grid-template-columns: repeat(4, 1fr); }
 .tile, .card { background: radial-gradient(120% 90% at 100% 0, #1c2550, transparent 60%), var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; min-width: 0; }
 .tile { position: relative; overflow: hidden; }
+.tile.wide { grid-column: 1 / -1; }
 .tile .spark { position: absolute; right: .8rem; top: .9rem; width: 42%; max-width: 130px; }
 .tile span { color: var(--ink2); font-size: .82rem; }
 .tile strong { display: block; font-size: 1.9rem; font-weight: 650; line-height: 1.25; }

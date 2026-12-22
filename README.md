@@ -73,6 +73,7 @@ attention, and what to do about it.
 | Visitors and views, week against week | reach | traffic API |
 | Clones and cloners | use, including CI and bots | traffic API |
 | Downloads | installs; checksums, signatures and manifests are left out | release assets |
+| PyPI downloads, with the share that names an operating system | installs through pip or uvx, including scanners and CI | PyPIStats |
 | Star rate: new stars per 100 visitors | how well the README convinces | derived |
 | Open issues and pull requests | workload | issues API |
 | Referrers and popular pages | where to show up again | traffic API |

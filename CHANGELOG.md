@@ -10,6 +10,7 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - MCP tool `get_publications`, a section in the briefing, two rules (`publication_new`, `publication_worked`)
 - Rings with the share of each repository in stars, visitors, cloners and downloads
 - Small curves of the last 14 days in the key figures
+- Downloads from PyPI per day (PyPIStats), for repositories whose package of the same name links back to them; shown apart from the downloads of releases, with the share that names an operating system
 
 ### Changed
 - New icon: an observatory with a telescope
