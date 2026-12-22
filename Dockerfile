@@ -1,4 +1,4 @@
-FROM python:3.13-alpine
+FROM python:3.15-alpine
 RUN adduser -D -u 10001 sternwarte && install -d -o sternwarte /data
 COPY sternwarte /app/sternwarte
 # The files keep the permissions of the checkout, which a strict umask on the host makes unreadable for others.
