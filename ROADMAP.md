@@ -11,8 +11,8 @@
 - [x] **M2.1 Galaxy with time lapse** — checked in Chrome, desktop and phone width
 - [x] **M2.2 Key figures, charts, comparison** — `docs/images/dashboard.webp`
 
-## M3 · Operation · Gewicht 30 · erfüllt: 0
-- [~] **M3.1 Running on a server** ⚙ — the container is healthy and the dashboard is served in the tailnet; the public MCP route is still missing
+## M3 · Operation · Gewicht 30 · erfüllt: 10
+- [x] **M3.1 Running on a server** ⚙ — dashboard answers in the tailnet only; the public MCP endpoint answers 401 without a token and serves both OAuth documents (2026-12-22)
 - [ ] **M3.2 Read-only token in place** 👤
 - [ ] **M3.3 Connected to ChatGPT, first briefing** 👤
 
