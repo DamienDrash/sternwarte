@@ -1,9 +1,10 @@
 """One collection run: read GitHub, write SQLite. Each part fails on its own and is logged in `sync`."""
 
-from datetime import UTC, datetime, timedelta
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
 
 from .config import Config
-from .github import STAR_JSON, GitHub, GitHubError
+from .github import GitHub, GitHubError
 from .store import Store
 
 INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -15,6 +16,13 @@ NOT_A_DOWNLOAD = (
 
 def iso(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def github_day(moment: datetime) -> date:
+    """The day GitHub's star history puts a moment into: Pacific time. Written out, because small images lack tzdata."""
+    march = datetime(moment.year, 3, 8 + (6 - date(moment.year, 3, 8).weekday()) % 7, 10, tzinfo=UTC)
+    november = datetime(moment.year, 11, 1 + (6 - date(moment.year, 11, 1).weekday()) % 7, 9, tzinfo=UTC)
+    return (moment - timedelta(hours=7 if march <= moment < november else 8)).date()
 
 
 def counts_as_download(asset_name: str) -> bool:
@@ -96,10 +104,9 @@ class Collector:
         base = f"/repos/{self.config.owner}/{name}"
         self._part(name, "releases", lambda: self._releases(name, base), failures)
         self._part(name, "issues", lambda: self._issues(name, base), failures)
+        self._part(name, "stars", lambda: self._stars(name, base), failures)
         if self.github.authenticated:
-            # Without a token GitHub allows 60 requests an hour and refuses the list of stargazers (401).
-            # The number of stars still arrives with the list of repositories.
-            self._part(name, "stars", lambda: self._stars(name, base), failures)
+            # Without a token GitHub allows 60 requests an hour, so only the parts above run then.
             self._part(name, "details", lambda: self._details(name, base, repo["default_branch"]), failures)
             for kind in ("views", "clones"):
                 self._part(name, kind, lambda kind=kind: self._traffic(name, base, kind, repo["created_at"]), failures)
@@ -107,19 +114,37 @@ class Collector:
         self._snapshot(name)
 
     def _stars(self, name: str, base: str) -> None:
-        current = self.github.pages(f"{base}/stargazers", STAR_JSON)
-        rows = [
-            {"repo": name, "login": s["user"]["login"], "starred_at": s["starred_at"], "removed_at": None}
-            for s in current
-            if s.get("user")
-        ]
-        self.store.upsert("stars", ("repo", "login"), rows)
-        logins = {r["login"] for r in rows}
-        for old in self.store.rows("select login from stars where repo=? and removed_at is null", name):
-            if old["login"] not in logins:
+        """One row per star from GitHub's count per day. Names would need `Contents: write`, so new stars have none."""
+        wanted: Counter[date] = Counter()
+        weeks = self.github.pages(f"{base}/stargazers/history", size=30)
+        if not weeks:
+            return  # even a new repository has one week; an empty answer must not take back every star
+        for week in weeks:
+            sunday = datetime.fromtimestamp(week["week"], UTC).date()
+            for i, count in enumerate(week["days"]):
+                wanted[sunday + timedelta(days=i)] += count
+        known: dict[date, list[dict]] = {}
+        for star in self.store.rows("select login, starred_at, removed_at from stars where repo=?", name):
+            known.setdefault(github_day(datetime.fromisoformat(star["starred_at"])), []).append(star)
+        for day in wanted.keys() | known.keys():
+            rows = known.get(day, [])
+            # Nameless stars first: which one was taken back is unknown, and a name is worth keeping.
+            present = sorted((r for r in rows if not r["removed_at"]), key=lambda r: r["login"][0] != "?")
+            for star in present[: max(0, len(present) - wanted[day])]:
                 self.store.run(
-                    "update stars set removed_at=? where repo=? and login=?", iso(self.now), name, old["login"]
+                    "update stars set removed_at=? where repo=? and login=?", iso(self.now), name, star["login"]
                 )
+            # Today's star was given just now, as far as anyone can tell; an older one is put at noon Pacific time.
+            noon = datetime(day.year, day.month, day.day, 20, tzinfo=UTC)
+            at = self.now if day == github_day(self.now) else min(noon, self.now)
+            self.store.upsert(
+                "stars",
+                ("repo", "login"),
+                [
+                    {"repo": name, "login": f"?{day}#{len(rows) + n}", "starred_at": iso(at), "removed_at": None}
+                    for n in range(wanted[day] - len(present))
+                ],
+            )
 
     def _releases(self, name: str, base: str) -> None:
         rows = [

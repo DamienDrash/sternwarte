@@ -9,7 +9,7 @@ Six tools, all read-only and marked so (`readOnlyHint`).
 | `get_repository` | `repo`, `language` | one repository in depth, with referrers, releases and open issues |
 | `get_alerts` | `language` | what needs attention, with a suggested action |
 | `get_traffic` | `metric`, `days`, `repo` | views or clones per day, also beyond 14 days |
-| `get_new_stars` | `days`, `repo` | who starred what |
+| `get_new_stars` | `days`, `repo` | which repository got a star when |
 
 `language` is `de` (default) or `en` and concerns the texts of the warnings.
 

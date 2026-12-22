@@ -6,7 +6,6 @@ import urllib.error
 import urllib.request
 
 API = "https://api.github.com"
-STAR_JSON = "application/vnd.github.star+json"
 JSON = "application/vnd.github+json"
 MAX_PAGES = 100
 
@@ -31,13 +30,13 @@ class GitHub:
     def get(self, path: str, accept: str = JSON):
         return self._gh(path, accept) if self._via_gh else self._http(path, accept)
 
-    def pages(self, path: str, accept: str = JSON, limit: int = MAX_PAGES) -> list:
+    def pages(self, path: str, accept: str = JSON, limit: int = MAX_PAGES, size: int = 100) -> list:
         out: list = []
         sep = "&" if "?" in path else "?"
         for page in range(1, limit + 1):
-            batch = self.get(f"{path}{sep}per_page=100&page={page}", accept)
+            batch = self.get(f"{path}{sep}per_page={size}&page={page}", accept)
             out.extend(batch)
-            if len(batch) < 100:
+            if len(batch) < size:
                 break
         return out
 

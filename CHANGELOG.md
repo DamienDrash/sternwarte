@@ -13,7 +13,7 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Charts on a phone are drawn narrower, so their text stays readable
 
 ### Fixed
-- Without a token the collector no longer asks for the list of stargazers, which GitHub refuses with 401
+- Stars come from the star history per day, because GitHub names stargazers only to tokens with write access since July 2026
 - The image starts when the checkout was made under a strict umask
 
 ## Sternwarte v0.1.0 — 2026-12-22

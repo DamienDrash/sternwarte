@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 import pytest
 
 from sternwarte import demo, mcp, oauth
-from sternwarte.collect import Collector, counts_as_download, iso
+from sternwarte.collect import Collector, counts_as_download, github_day, iso
 from sternwarte.config import Config
 from sternwarte.github import GitHubError
 from sternwarte.metrics import Metrics, clean
@@ -39,7 +39,7 @@ class FakeGitHub:
         )  # fmt: skip
         return base | more
 
-    def pages(self, path, accept="", limit=100):
+    def pages(self, path, accept="", limit=100, size=100):
         if path.startswith(("/users/", "/user/repos")):
             return self.answers.get(
                 "repos",
@@ -72,18 +72,17 @@ def collect(store, now=NOW, **answers):
     return Collector(config(), store, FakeGitHub(**answers), now).run()
 
 
-def test_without_a_token_the_list_of_stargazers_is_not_requested():
-    store = Store(":memory:")
-    github = FakeGitHub(stargazers=AssertionError("GitHub answers 401 here"))
-    github.authenticated = False
-    collector = Collector(config(), store, github, NOW)
-    collector.run()
-    assert store.rows("select count(*) n from stars")[0]["n"] == 0
-    assert store.rows("select stars from repos where name='alpha'")[0]["stars"] == 2
-
-
-def star(login, days):
-    return {"user": {"login": login}, "starred_at": ago(days)}
+def history(*days):
+    """GitHub's star history with one star for each number of days ago."""
+    weeks = {}
+    for back in days:
+        day = github_day(NOW - timedelta(days=back))
+        sunday = day - timedelta(days=(day.weekday() + 1) % 7)
+        weeks.setdefault(sunday, [0] * 7)[(day - sunday).days] += 1
+    return [
+        {"week": int(datetime(s.year, s.month, s.day, tzinfo=UTC).timestamp()), "total": sum(d), "days": d}
+        for s, d in sorted(weeks.items(), reverse=True)
+    ] or [{"week": 1797724800, "total": 0, "days": [0] * 7}]
 
 
 def test_only_own_public_unforked_recent_repositories():
@@ -94,10 +93,48 @@ def test_only_own_public_unforked_recent_repositories():
 
 def test_removed_star_is_kept_with_a_date_and_not_counted():
     store = Store(":memory:")
-    collect(store, stargazers=[star("a", 2), star("b", 1)])
-    collect(store, stargazers=[star("a", 2)])
-    assert store.rows("select login from stars where removed_at is not null") == [{"login": "b"}]
+    collect(store, history=history(2, 1))
+    collect(store, history=history(2))
+    assert len(store.rows("select login from stars where removed_at is not null")) == 1
     assert len(Metrics(store, NOW).new_stars(7)) == 1
+    collect(store, history=history(2, 1))
+    assert len(Metrics(store, NOW).new_stars(7)) == 2
+    assert len(store.rows("select login from stars")) == 3
+
+
+def test_star_history_keeps_known_names_and_adds_nameless_stars():
+    store = Store(":memory:")
+    named = {"repo": "alpha", "login": "octocat", "starred_at": ago(3), "removed_at": None}
+    store.upsert("stars", ("repo", "login"), [named])
+    for _ in range(2):
+        assert collect(store, history=history(3, 3, 0)) == []
+    assert len(store.rows("select login from stars")) == 3
+    shown = Metrics(store, NOW).dashboard()["stars"]
+    assert [s["login"] for s in shown] == ["octocat", None, None]
+    assert all(s["at"] <= iso(NOW) for s in shown)
+    collect(store, history=history(3))
+    assert store.rows("select login from stars where removed_at is null") == [{"login": "octocat"}]
+
+
+def test_an_empty_star_history_takes_nothing_back():
+    store = Store(":memory:")
+    collect(store, history=history(2))
+    collect(store, history=[])
+    assert store.rows("select login from stars where removed_at is not null") == []
+
+
+@pytest.mark.parametrize(
+    ("moment", "day"),
+    [
+        ("2026-12-22T07:59:00+00:00", "2026-12-21"),
+        ("2026-12-22T08:00:00+00:00", "2026-12-22"),
+        ("2026-07-01T07:00:00+00:00", "2026-07-01"),
+        ("2026-03-08T09:59:00+00:00", "2026-03-08"),
+        ("2026-11-01T06:59:00+00:00", "2026-10-31"),
+    ],
+)
+def test_github_counts_star_days_in_pacific_time(moment, day):
+    assert str(github_day(datetime.fromisoformat(moment))) == day
 
 
 def test_missing_days_become_zero_only_when_old_enough():
@@ -119,7 +156,7 @@ def test_a_later_answer_never_turns_traffic_into_zero():
 
 def test_one_failing_part_does_not_stop_the_others():
     store = Store(":memory:")
-    failures = collect(store, views=GitHubError(403, "/x", "no"), stargazers=[star("a", 1)])
+    failures = collect(store, views=GitHubError(403, "/x", "no"), history=history(1))
     assert len(failures) == 1 and "views" in failures[0]
     assert store.rows("select count(*) as n from stars")[0]["n"] == 1
     assert "traffic_never" in {a["rule"] for a in Metrics(store, NOW).alerts()}

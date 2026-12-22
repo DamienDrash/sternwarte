@@ -11,9 +11,9 @@
 - [x] **M2.1 Galaxy with time lapse** — checked in Chrome, desktop and phone width
 - [x] **M2.2 Key figures, charts, comparison** — `docs/images/dashboard.webp`
 
-## M3 · Operation · Gewicht 30 · erfüllt: 10
+## M3 · Operation · Gewicht 30 · erfüllt: 20
 - [x] **M3.1 Running on a server** ⚙ — dashboard answers in the tailnet only; the public MCP endpoint answers 401 without a token and serves both OAuth documents (2026-12-22)
-- [ ] **M3.2 Read-only token in place** 👤
+- [x] **M3.2 Read-only token in place** 👤 — first collection on the server with traffic and without a failure (2026-12-22)
 - [ ] **M3.3 Connected to ChatGPT, first briefing** 👤
 
 ## Later, without a date

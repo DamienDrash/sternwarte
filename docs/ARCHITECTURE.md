@@ -18,8 +18,8 @@
   does not know its routes. A test checks this.
 - **Unknown is not zero.** GitHub leaves out days without traffic and reports late. A missing day in a successful answer
   counts as zero from the third day on; before that it stays unknown. A stored count is never replaced by zero.
-- **Stars from the list, not from snapshots.** The list of stargazers carries dates, so the history is complete from the
-  first day. Stars taken back later are kept with the date they disappeared and are no longer counted.
+- **Stars from the history, not from snapshots.** GitHub counts stars per day (in Pacific time), so the history is complete
+  from the first day. The list with names needs a token that may write code, so it is not used. Stars taken back later are kept with the date they disappeared and are no longer counted.
 - **A star's place depends on its repository and its order**, not on chance, so the sky looks the same on every visit.
   The dust and the background are decoration, and the page says so.
 - **Up to 60 stars, a repository is drawn as a constellation**: each star is tied to the nearest older one.

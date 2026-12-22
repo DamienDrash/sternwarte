@@ -394,6 +394,6 @@ export class Galaxy {
   }
 
   describe(star) {
-    return [`${t("starred")} ${star.login}`, `${star.repo} · ${day(star.at, { day: "numeric", month: "long", year: "numeric" })}`];
+    return [star.login ? `${t("starred")} ${star.login}` : t("aStar"), `${star.repo} · ${day(star.at, { day: "numeric", month: "long", year: "numeric" })}`];
   }
 }

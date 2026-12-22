@@ -23,6 +23,11 @@ def clean(text: str, limit: int = 140) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def who(star: dict) -> str | None:
+    """GitHub no longer tells a read-only token who gave a star; such stars carry a made-up key."""
+    return None if star["login"].startswith("?") else star["login"]
+
+
 class Metrics:
     def __init__(self, store: Store, now: datetime | None = None):
         self.store = store
@@ -243,7 +248,7 @@ class Metrics:
                 for r in self.repos
             ],
             "stars": [
-                {"repo": s["repo"], "login": s["login"], "at": s["starred_at"]}
+                {"repo": s["repo"], "login": who(s), "at": s["starred_at"]}
                 for s in self.stars
                 if s["removed_at"] is None
             ],
@@ -273,7 +278,7 @@ class Metrics:
             "date": _day(self.today),
             "traffic_window": {"from": lo, "to": hi, "note": "GitHub reports traffic with a delay of about one day"},
             "totals": self.summary(),
-            "new_stars_24h": [{"repo": s["repo"], "login": s["login"], "at": s["starred_at"]} for s in fresh][:50],
+            "new_stars_24h": [{"repo": s["repo"], "login": who(s), "at": s["starred_at"]} for s in fresh][:50],
             "repositories": movers,
             "releases_7d": self.store.rows(
                 "select repo, tag, published_at, downloads from releases where published_at>=? "

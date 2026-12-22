@@ -64,7 +64,7 @@ attention, and what to do about it.
 
 | Figure | What it tells you | Source |
 |---|---|---|
-| Stars, with the change in 7 days | interest | stargazers with their date |
+| Stars, with the change in 7 days | interest | star history, per day |
 | Visitors and views, week against week | reach | traffic API |
 | Clones and cloners | use, including CI and bots | traffic API |
 | Downloads | installs; checksums, signatures and manifests are left out | release assets |
@@ -113,7 +113,10 @@ follow **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 The token is a fine-grained one with **Administration: read** (GitHub demands it for traffic), **Actions: read**,
 **Issues: read** and **Pull requests: read**. Sternwarte only sends GET requests; there is no code that writes to GitHub.
-Without a token it still counts stars and shows releases and issues, but the galaxy gets no new stars: GitHub names stargazers only to signed-in clients.
+Without a token it still shows stars, releases and issues.
+
+Since July 2026 GitHub names stargazers only to tokens with **Contents: write**. Do not grant that: Sternwarte uses the
+star history, which gives the number of stars per day, so every star appears in the galaxy, only without a name.
 
 ## How It Works
 

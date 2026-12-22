@@ -8,7 +8,8 @@ dashboard. Other private networks work as well; what matters is that port 8080 n
 Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new):
 
 - **Repository access:** the repositories you want to observe, or all.
-- **Permissions, all read-only:** Administration (traffic), Actions (CI state), Issues, Pull requests.
+- **Permissions, all read-only:** Administration (traffic), Actions (CI state), Issues, Pull requests. They are under
+  *Repositories*, not *Account*; which of them GitHub offers depends on the repository access you chose.
 - **Expiration:** as you like. When it expires, the dashboard warns and names the day from which traffic is lost.
 
 ## 2. Files

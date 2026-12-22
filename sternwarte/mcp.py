@@ -4,7 +4,7 @@ import json
 import sys
 
 from . import __version__
-from .metrics import Metrics, clean
+from .metrics import Metrics, clean, who
 from .store import Store
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
@@ -93,7 +93,7 @@ def get_new_stars(m: Metrics, a: dict) -> dict:
     stars = m.new_stars(a["days"], repo=name)
     return {
         "count": len(stars),
-        "stars": [{"repo": s["repo"], "login": s["login"], "at": s["starred_at"]} for s in reversed(stars)][:200],
+        "stars": [{"repo": s["repo"], "login": who(s), "at": s["starred_at"]} for s in reversed(stars)][:200],
     }
 
 
@@ -142,7 +142,7 @@ TOOLS = {
     "get_new_stars": (
         get_new_stars,
         "New stars",
-        "Who starred what in the last days, newest first.",
+        "Which repository got a star when, newest first. The login is null where GitHub does not name the person.",
         {"days": _days(7, 730), "repo": REPO},
         [],
     ),
