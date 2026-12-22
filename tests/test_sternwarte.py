@@ -180,10 +180,10 @@ def test_checksums_are_no_downloads():
 
 
 def test_downloads_leave_out_the_files_beside_the_packages():
-    """The figures of iphone-mcp v1.3.1 on 2026-12-22: 9 fetched files, 3 of them packages."""
-    names = {"i.cdx.json": 2, "i.intoto.jsonl": 2, "i-py3-none-any.whl": 2, "i.tar.gz": 1, "SHA256SUMS": 2}
+    """Nine fetched files, three of them packages."""
+    names = {"a.cdx.json": 1, "a.intoto.jsonl": 3, "a-py3-none-any.whl": 1, "a.tar.gz": 2, "SHA256SUMS": 2}
     release = {
-        "tag_name": "v1.3.1", "published_at": ago(1), "draft": False, "prerelease": False,
+        "tag_name": "v1", "published_at": ago(1), "draft": False, "prerelease": False,
         "assets": [{"name": n, "download_count": c} for n, c in names.items()],
     }  # fmt: skip
     store = Store(":memory:")
