@@ -18,6 +18,6 @@ The rules live in [`metrics.py`](../sternwarte/metrics.py), their texts in [`tex
 | `views_spike` | chance | at least 30 views on the newest day and 3 times the median of the 7 days before |
 | `stars_rising` | chance | at least 5 new stars in 7 days and twice as many as in the 7 days before |
 | `publication_new` | chance | somebody published something about the repository in the last 72 hours |
-| `publication_worked` | chance | a publication of the last 21 days has the verdict `clear`, see [PUBLICATIONS.md](PUBLICATIONS.md) |
+| `publication_worked` | chance | a publication of the last 21 days has the verdict `clear`, and stars rose too or the site itself sent the visitors, see [PUBLICATIONS.md](PUBLICATIONS.md) |
 
 Weekly windows end at the newest complete day GitHub has reported, normally yesterday (UTC).

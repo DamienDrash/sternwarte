@@ -29,8 +29,8 @@ The 7 days before the day of publication are compared with that day and the 6 da
 
 | Verdict | Meaning |
 |---|---|
-| `clear` | visitors or stars rose by more than chance usually explains, and nothing else happened within 3 days |
-| `shared` | the same rise, but a release or another publication lies within 3 days |
+| `clear` | visitors or stars rose by more than chance usually explains, and nothing else is known from 3 days before to 6 days after |
+| `shared` | the same rise, but a release or another publication lies in that span |
 | `none` | the difference is within the usual fluctuation |
 | `early` | fewer than two complete days after the publication are known |
 | `no_baseline` | fewer than 4 known days before it, for example because the repository was too young |
@@ -41,6 +41,7 @@ and 10 for visitors, and at least 2 standard deviations and 3 for stars.
 
 **This is a coincidence in time, not a proof.** Something Sternwarte does not know may have caused the rise. Visitors a site
 sent itself (from GitHub's referrers) are the stronger hint, and they are shown next to the publication.
+The warning that recommends a channel therefore appears only if stars rose clearly too, or the site sent at least a quarter of the additional visitors.
 
 ## What others do
 

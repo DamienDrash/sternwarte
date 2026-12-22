@@ -203,7 +203,7 @@ class Metrics:
         if not p["published_at"]:
             return out
         day = date.fromisoformat(p["published_at"][:10])
-        out["also"] = sum(abs((at - day).days) <= 3 for at, what in events if what != p["url"])
+        out["also"] = sum(-3 <= (at - day).days <= 6 for at, what in events if what != p["url"])
         views = {t["day"]: t["uniques"] for t in self.traffic if t["repo"] == p["repo"] and t["kind"] == "views"}
         given: dict[str, int] = {}
         for s in self.stars:
@@ -316,7 +316,14 @@ class Metrics:
         fresh = [p for p in mine if 0 <= _hours_since(p["published_at"], self.now) < 72]
         if fresh:
             add("chance", "publication_new", name, fresh[0]["url"], count=len(fresh), title=fresh[0]["title"])
-        worked = [p for p in mine if p["verdict"] == "clear" and _hours_since(p["published_at"], self.now) < 21 * 24]
+        # A date alone recommends nothing: stars rose too, or the site itself sent a fair share of the visitors.
+        worked = [
+            p
+            for p in mine
+            if p["verdict"] == "clear"
+            and _hours_since(p["published_at"], self.now) < 21 * 24
+            and ((p["stars"] or {}).get("clear") or 4 * (p["visitors_sent_14d"] or 0) >= p["visitors"]["extra"])
+        ]
         if worked:
 
             def extra(p: dict, field: str) -> int:

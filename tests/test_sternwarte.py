@@ -573,14 +573,30 @@ def measured(before, after, *, release=None):
 
 @pytest.mark.parametrize(
     ("before", "after", "release", "verdict"),
-    [(5, 20, None, "clear"), (5, 20, 9, "shared"), (5, 20, 20, "clear"), (20, 22, None, "none"), (20, 5, None, "none"), (0, 1, None, "none")],
+    [(5, 20, None, "clear"), (5, 20, 9, "shared"), (5, 20, 5, "shared"), (5, 20, 20, "clear"), (20, 22, None, "none"), (20, 5, None, "none"), (0, 1, None, "none")],
 )  # fmt: skip
 def test_influence_compares_the_weeks_before_and_after(before, after, release, verdict):
     metrics = measured(before, after, release=release)
     found = metrics.impact()[0]
     assert found["verdict"] == verdict
     assert found["visitors"]["extra"] == 7 * (after - before)
-    assert ("publication_worked" in {a["rule"] for a in metrics.alerts()}) is (verdict == "clear")
+
+
+@pytest.mark.parametrize(("sent", "recommended"), [(None, False), (1, False), (60, True)])
+def test_a_channel_is_recommended_only_if_it_sent_the_visitors(sent, recommended):
+    metrics = measured(5, 20)
+    metrics.publications[0]["site"] = "e.org"
+    if sent:
+        row = {
+            "repo": "alpha",
+            "kind": "referrer",
+            "day": "2026-12-22",
+            "name": "e.org",
+            "count": sent,
+            "uniques": sent,
+        }
+        metrics.store.upsert("sources", ("repo", "kind", "day", "name"), [row])
+    assert ("publication_worked" in {a["rule"] for a in metrics.alerts()}) is recommended
 
 
 def test_unknown_days_give_no_verdict():

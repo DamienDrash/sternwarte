@@ -161,7 +161,7 @@ TOOLS = {
         "Publications and their effect",
         "Where others published something about the repositories (GitHub lists, Hacker News, posts, sites), newest "
         "first, with visitors and stars per day before and after. verdict: clear, shared (other events "
-        "within 3 days), none, early, no_baseline, undated. A coincidence in time, not a proof.",
+        "from 3 days before to 6 days after), none, early, no_baseline, undated. A coincidence in time, not a proof.",
         {"days": _days(60, 730), "repo": REPO},
         [],
     ),

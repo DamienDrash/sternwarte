@@ -27,7 +27,7 @@ const TEXT = {
     sent: (n) => `schickte ${n} Besucher in 14 Tagen`, firstSeen: "zuerst gesehen", curve: (what) => `${what} pro Tag, 7 Tage davor und danach`,
     verdict: { clear: "▲ Deutlicher Anstieg", shared: "▲ Anstieg, mehrere Anlässe", none: "Kein Anstieg erkennbar", early: "Noch zu früh", no_baseline: "Kein Vergleich möglich", undated: "Datum unbekannt" },
     verdictWhy: {
-      clear: "Mehr, als der Zufall üblicherweise erklärt, und kein anderer Anlass in den 3 Tagen davor und danach.", shared: "Mehr als üblich, aber innerhalb von 3 Tagen gab es weitere Veröffentlichungen oder ein Release.",
+      clear: "Mehr, als der Zufall üblicherweise erklärt, und kein anderer bekannter Anlass von 3 Tagen davor bis 6 Tage danach.", shared: "Mehr als üblich, aber von 3 Tagen davor bis 6 Tage danach gab es weitere Veröffentlichungen oder ein Release.",
       none: "Der Unterschied liegt im Rahmen der üblichen Schwankung.", early: "Es fehlen noch Tage nach der Veröffentlichung.", no_baseline: "Zu wenige bekannte Tage davor, etwa weil das Repo zu jung war.", undated: "Der Eintrag bestand schon, als die Sternwarte zum ersten Mal suchte.",
     },
     failed: "Die Daten konnten nicht geladen werden.",
@@ -61,7 +61,7 @@ const TEXT = {
     sent: (n) => `sent ${n} visitors in 14 days`, firstSeen: "first seen", curve: (what) => `${what} per day, 7 days before and after`,
     verdict: { clear: "▲ Clear rise", shared: "▲ Rise, several causes", none: "No rise visible", early: "Too early", no_baseline: "No comparison possible", undated: "Date unknown" },
     verdictWhy: {
-      clear: "More than chance usually explains, and no other event in the 3 days before and after.", shared: "More than usual, but there were other publications or a release within 3 days.",
+      clear: "More than chance usually explains, and no other known event from 3 days before to 6 days after.", shared: "More than usual, but there were other publications or a release from 3 days before to 6 days after.",
       none: "The difference is within the usual fluctuation.", early: "Days after the publication are still missing.", no_baseline: "Too few known days before, for example because the repository was too young.", undated: "The entry already existed when Sternwarte looked for the first time.",
     },
     failed: "The data could not be loaded.",
