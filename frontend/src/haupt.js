@@ -111,8 +111,11 @@ const KAPITEL = [...D.repos.filter((r) => !r.leer).map((r) => ({ t: r.start, dau
   ...(D.besVon < D.RECN ? [{ t: D.REC0 + D.besVon * TAG, dauer: 40 * TAG, satz: t("haupt.kapitelBesucher"), stufe: t("haupt.kapitelDavor") }] : []),
   ...(E.da ? [{ t: E.start, dauer: 9 * TAG, satz: t("haupt.kapitelSprung", D.repos[E.repo].name, E.vorher, E.vorher + D.repos[E.repo].sterne.filter((s) => s.sprung).length), stufe: t("haupt.kapitelWarum") }] : [])].sort((a, b) => a.t - b.t);
 // A jump whose cause nobody recorded: say whether publications were looked for at all then, and whether some lie near it.
-function ursacheOffen(sp) { const name = D.repos[sp.repo].roh; if (D.T_ERW == null || sp.ende < D.T_ERW) return t("haupt.offenDamals");
-  const nahe = D.roh.publications.filter((p) => p.repo === name && p.published_at && Date.parse(p.published_at) >= sp.t - 2 * TAG && Date.parse(p.published_at) <= sp.ende).length; return nahe ? t("haupt.offenNahe", nahe) : t("haupt.offenNichts"); }
+// Publications near it are counted first: those stored before `found_at` existed have no first sighting, but they are known.
+function ursacheOffen(sp) { const name = D.repos[sp.repo].roh;
+  const nahe = D.roh.publications.filter((p) => p.repo === name && p.published_at && Date.parse(p.published_at) >= sp.t - 2 * TAG && Date.parse(p.published_at) <= sp.ende).length;
+  if (nahe) return t("haupt.offenNahe", nahe);
+  return t(D.T_ERW == null || sp.ende < D.T_ERW ? "haupt.offenDamals" : "haupt.offenNichts"); }
 // Usual for a week: up to two standard deviations of a count around the median. A week with twice the usual stars is not a quiet one.
 const gewohnt = (n, m) => n <= m + 2 * Math.sqrt(Math.max(m, 1)) + 1;
 // Where the additional light comes from: one repository with at least half of the new stars is named, otherwise the sentence says that none stands out.
