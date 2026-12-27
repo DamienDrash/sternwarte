@@ -65,6 +65,8 @@ def jumps(m: Metrics) -> list[dict]:
             else:
                 runs.append([d])
         for run in runs:
+            of_run = [s for s in present if run[0] <= date.fromisoformat(s["starred_at"][:10]).toordinal() <= run[-1]]
+            candidates, undated = _candidates(m, repo["name"], date.fromordinal(run[0]).isoformat(), of_run)
             peak = max(run, key=lambda d: given(d, d))
             first, last = date.fromordinal(run[0]).isoformat(), date.fromordinal(run[-1]).isoformat()
             found.append(
@@ -77,9 +79,8 @@ def jumps(m: Metrics) -> list[dict]:
                     "peak_day": date.fromordinal(peak).isoformat(),
                     "peak": given(peak, peak),
                     "usual_per_week": round(usual(run[0]), 1),
-                    "candidates": _candidates(
-                        m, repo["name"], first, [s for s in present if first <= s["starred_at"][:10] <= last]
-                    ),
+                    "candidates": candidates,
+                    "undated_channel": undated,
                 }
             )
     return sorted(found, key=lambda j: (j["to"], j["peak"]))
@@ -110,7 +111,7 @@ def event(m: Metrics, found: list[dict]) -> dict | None:
             "without_time": len(stars) - len(timed),
             "before": earlier,
             "usual_per_week": jump["usual_per_week"],
-            "candidates": _candidates(m, jump["repo"], day, exact),
+            "candidates": _candidates(m, jump["repo"], day, exact)[0],
         }
     return None
 
@@ -123,11 +124,31 @@ def _after(star: dict, moment: str) -> bool | None:
     return None if given == day else given > day
 
 
-def _candidates(m: Metrics, repo: str, day: str, stars: list[dict]) -> list[dict]:
+def _sent(m: Metrics, repo: str, site: str | None) -> dict | None:
+    """The newest 14-day figure of the site of a publication among the referrers of a repository."""
+    names = (s for s in m.source_lists("referrer") if s["repo"] == repo)
+    return next((s for s in names if site and s["name"].lower().removeprefix("www.") == site), None)
+
+
+def _undated_channel(m: Metrics, repo: str, start: str, end: str) -> dict | None:
+    """The channel that sent most visitors though nobody knows when something was published there, such as X without
+    a token: the referrers show it, the post does not."""
+    found = []
+    for p in m.publications:
+        known = p["published_at"] or p.get("found_at")
+        sent = _sent(m, repo, p["site"]) if p["repo"] == repo and p["dated"] != "exact" else None
+        if sent and sent["day"] >= start[:10] and sent["uniques"] >= SUPPORT_LEAST and (not known or known <= end):
+            found.append({"source": p["source"], "site": clean(p["site"], 80), "visitors_sent_14d": sent["uniques"]})
+    return max(found, key=lambda c: c["visitors_sent_14d"], default=None)
+
+
+def _candidates(m: Metrics, repo: str, day: str, stars: list[dict]) -> tuple[list[dict], dict | None]:
     """Up to two publications from the day before the jump until its last star, the better supported one first.
 
     Stages, each from the moment it was known: `possible` (published in time), `probable` (the first candidate, if
     more than half of the stars came after it), `supported` (its site also sent a fair share of the visitors).
+    No candidate is `probable` while a channel without a known moment sent more visitors than it did; that channel is
+    the second value.
     Nothing here is ever `confirmed`: only the owner could say that.
     """
     start = _day(date.fromisoformat(day) - timedelta(days=1))
@@ -146,26 +167,25 @@ def _candidates(m: Metrics, repo: str, day: str, stars: list[dict]) -> list[dict
     # What came when most stars were already there explains the jump least, however far it reached.
     near.sort(key=lambda p: (not most(p), -(p["visitors_sent_14d"] or 0), -(p["reach"] or 0), p["published_at"]))
     views, _given = m.per_day(repo)
+    undated = _undated_channel(m, repo, start, end)
+    if undated and near and undated["visitors_sent_14d"] <= (near[0]["visitors_sent_14d"] or 0):
+        undated = None
     out = []
     for rank, p in enumerate(near[:2]):
         known = raw[repo, p["url"]].get("found_at") or p["published_at"]
-        stages = [{"from": known, "stage": "probable" if rank == 0 and most(p) else "possible"}]
+        stages = [{"from": known, "stage": "probable" if rank == 0 and most(p) and not undated else "possible"}]
         site = raw[repo, p["url"]]["site"]
-        lists = [
-            s
-            for s in m.source_lists("referrer")
-            if s["repo"] == repo and site and s["name"].lower().removeprefix("www.") == site
-        ]
+        newest = _sent(m, repo, site)
         sent = total = None
-        if lists and lists[0]["day"] >= p["published_at"][:10]:
-            fetched = date.fromisoformat(lists[0]["day"])
+        if newest and newest["day"] >= p["published_at"][:10]:
+            fetched = date.fromisoformat(newest["day"])
             window = [_day(fetched - timedelta(days=i)) for i in range(14)]
             total = sum(views[d] for d in window if d in views)
-            sent = lists[0]["uniques"]
+            sent = newest["uniques"]
             if sent >= SUPPORT_LEAST and SUPPORT_SHARE * sent >= total:
                 ok = m.store.rows("select last_ok from sync where repo=? and part='sources'", repo)
-                at = ok[0]["last_ok"] if ok and (ok[0]["last_ok"] or "")[:10] == lists[0]["day"] else None
-                stages.append({"from": max(at or lists[0]["day"] + "T23:59:59Z", known), "stage": "supported"})
+                at = ok[0]["last_ok"] if ok and (ok[0]["last_ok"] or "")[:10] == newest["day"] else None
+                stages.append({"from": max(at or newest["day"] + "T23:59:59Z", known), "stage": "supported"})
         out.append(
             {
                 "url": p["url"], "title": p["title"], "source": p["source"], "author": p["author"],
@@ -176,7 +196,7 @@ def _candidates(m: Metrics, repo: str, day: str, stars: list[dict]) -> list[dict
                 "visitors_sent_14d": sent, "visitors_14d": total, "stages": stages,
             }
         )  # fmt: skip
-    return out
+    return out, undated
 
 
 def sources(m: Metrics) -> list[dict]:

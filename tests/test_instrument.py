@@ -224,6 +224,27 @@ def test_a_jump_names_its_likeliest_post_even_with_a_read_only_token():
     assert second["author"] == "b" and second["stages"][-1]["stage"] == "possible"
 
 
+@pytest.mark.parametrize(
+    ("through_x", "through_list", "stage"), [(101, 0, "possible"), (101, 120, "probable"), (9, 0, "probable")]
+)
+def test_no_publication_is_probable_while_an_unknown_post_sent_more(through_x, through_list, stage):
+    """X without a token: the visitors are known, the post and its time are not."""
+    store = Store(":memory:")
+    repo(store)
+    stars(store, "alpha", [(2, 15)] * 9 + [(1, 12)] * 6, nameless=True)
+    visitors(store, "alpha", [900] * 14)
+    publication(store, days=3, source="github", site="list.example", title="a/list")
+    publication(store, days=1, url="https://t.co/", source="x", site="t.co", title="X", dated="seen")
+    store.upsert("sources", ("repo", "kind", "day", "name"), [
+        {"repo": "alpha", "kind": "referrer", "day": NOW.date().isoformat(), "name": n, "count": u, "uniques": u}
+        for n, u in (("t.co", through_x), ("list.example", through_list)) if u
+    ])  # fmt: skip
+    (jump,) = jumps(Metrics(store, NOW))
+    assert jump["candidates"][0]["title"] == "a/list" and jump["candidates"][0]["stages"][0]["stage"] == stage
+    channel = {"source": "x", "site": "t.co", "visitors_sent_14d": 101} if stage == "possible" else None
+    assert jump["undated_channel"] == channel
+
+
 def test_a_star_with_only_a_day_is_neither_before_nor_after_a_post_of_that_day():
     store = Store(":memory:")
     repo(store)

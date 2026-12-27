@@ -86,12 +86,15 @@ the moment it was known:
 |---|---|
 | open | no candidate is known (yet) |
 | possible | published in time |
-| probable | the first candidate, if more than half of the stars were recorded after it |
+| probable | the first candidate, if more than half of the stars were recorded after it and no channel without a known moment sent more visitors |
 | well supported | its site also sent at least 10 visitors in 14 days and at least a quarter of all the repository had |
 
 Candidates after which more than half of the stars were recorded come first, among them the one whose site sent more
 visitors, then the one with the greater reach, then the earlier one. GitHub's referrers name only the site: all posts on X
 share the visitors of `t.co`.
+
+Such a channel is, for example, X without a token: the referrers show at least 10 visitors from `t.co`, but not the post
+or its time. The page then says that the cause is open and names the channel.
 
 With a read-only token a star counts from the collection that first saw it, so it may be up to one interval
 (`STERNWARTE_INTERVAL_HOURS`) older. A star of which only the day is known counts as neither before nor after a publication of that day.

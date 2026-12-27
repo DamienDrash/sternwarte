@@ -40,7 +40,8 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Requests go to public addresses only; every redirect is checked again, at most three are followed, and size and total time are limited. Feeds in a private network are no longer read, feeds over plain `http` are, and `HTTP_PROXY` and `HTTPS_PROXY` are not used
 - A token is sent to the first host only, never after a redirect to another one
 - Posts on X are kept with their author, and their views and replies are measured again for seven days. The bare entry "X" disappears once a post is found
-- Every recent jump names its likeliest publication with its time and the stars recorded before and after it, also with a read-only token
+- Every recent jump names its likeliest publication with its time and the stars recorded before and after it, also with a read-only token.
+  If a channel without a known moment, such as X without a token, sent more visitors, it says that the cause is open and names the channel
 - The demo says clearly that it is one, links to the project, and describes itself to search engines
 - A jump no longer claims that mentions were not recorded when stored ones lie near it; this concerned mentions found before the update
 - Feeds appear in the log and the database under their host only, no longer with their address, which may hold a key; stored addresses are removed at the next collection. If yours holds one, replace it: older logs and backups still have it
