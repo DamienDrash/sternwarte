@@ -39,6 +39,7 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Private repositories (`STERNWARTE_INCLUDE_PRIVATE`) are looked up nowhere but at `api.github.com`; for them, publications come from referring sites, feeds and by hand
 - Requests go to public addresses only; every redirect is checked again, at most three are followed, and size and total time are limited. Feeds in a private network are no longer read, feeds over plain `http` are, and `HTTP_PROXY` and `HTTPS_PROXY` are not used
 - A token is sent to the first host only, never after a redirect to another one
+- Feeds appear in the log and the database under their host only, no longer with their address, which may hold a key; stored addresses are removed at the next collection. If yours holds one, replace it: older logs and backups still have it
 - New icon: an observatory with a telescope
 - Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
 - Charts on a phone are drawn narrower, so their text stays readable

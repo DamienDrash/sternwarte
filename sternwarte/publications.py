@@ -56,6 +56,21 @@ def date_from_url(url: str) -> str | None:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def feed_names(addresses: tuple[str, ...]) -> list[tuple[str, str]]:
+    """Each address with the name it has in logs, errors and the database: its host, numbered if several share it.
+    Path and query stay out, because either may hold a secret key."""
+    named: list[tuple[str, str]] = []
+    seen: dict[str, int] = {}
+    for address in addresses:
+        try:
+            host = host_of(address) or "without a host"
+        except ValueError:
+            host = "without a host"
+        seen[host] = seen.get(host, 0) + 1
+        named.append((f"feed {host}" + (f" ({seen[host]})" if seen[host] > 1 else ""), address))
+    return named
+
+
 def feed_entries(body: bytes) -> list[dict]:
     """The entries of an RSS or Atom feed: link, title, time and the text to search in."""
     if b"<!DOCTYPE" in body[:2000].upper() or b"<!ENTITY" in body.upper():
@@ -242,11 +257,14 @@ class Publications:
                      published_at=post["created_at"][:19] + "Z", reach=counts.get("impression_count"),
                      comments=counts.get("reply_count"), site="t.co")  # fmt: skip
 
-    def feed(self, address: str, repos: list[dict]) -> None:
+    def feed(self, name: str, address: str, repos: list[dict]) -> None:
+        """Errors carry the name from `feed_names`, never the address."""
         try:
             entries = feed_entries(self.outside.get(address, about=None))
+        except FetchError as e:
+            raise FetchError(e.status, name, e.message) from None
         except (ValueError, ET.ParseError) as e:
-            raise FetchError(0, address, f"unreadable feed: {e}") from None
+            raise FetchError(0, name, f"unreadable feed: {e}") from None
         for entry in entries:
             text = entry["text"].lower()
             for repo in repos:

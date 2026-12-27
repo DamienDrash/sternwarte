@@ -9,7 +9,7 @@ from .config import Config
 from .github import GitHub
 from .net import fetch
 from .outside import Outside, is_public
-from .publications import Publications
+from .publications import Publications, feed_names
 from .pypi import PyPI
 from .shape import UnexpectedAnswer, count, record, records, text
 from .store import Store
@@ -54,6 +54,11 @@ class Collector:
         only a fresh one says which of them are private now."""
         failures: list[str] = []
         repos: list[dict] = []
+        feeds = feed_names(self.config.feeds)
+        try:
+            self._forget_feeds([name for name, _address in feeds])
+        except sqlite3.Error as e:  # the next run tries again
+            failures.append(f"*/feeds: old state not dropped, {type(e).__name__}: {e}")
         if not self._part("*", "repos", lambda: repos.extend(self._list_repos()), failures):
             return failures
         for repo in repos:
@@ -64,9 +69,16 @@ class Collector:
                 self._part(repo["name"], part, work, failures)
             if is_public(repo) and self.pypi.due(repo):
                 self._part(repo["name"], "pypi", lambda r=repo: self.pypi.collect(r), failures)
-        for address in self.config.feeds:
-            self._part("*", f"feed {address}", lambda a=address: self.publications.feed(a, repos), failures)
+        for name, address in feeds:
+            self._part("*", name, lambda n=name, a=address: self.publications.feed(n, a, repos), failures)
         return failures
+
+    def _forget_feeds(self, names: list[str]) -> None:
+        """Drops the state of feeds no longer configured. Earlier versions kept the whole address there, with any key
+        in it, so the bytes are overwritten too."""
+        marks = ", ".join("?" * len(names))
+        self.store.run("pragma secure_delete=on")
+        self.store.run(f"delete from sync where repo='*' and part like 'feed %' and part not in ({marks})", *names)
 
     def _part(self, repo: str, part: str, work, failures: list[str]) -> bool:
         stamp, error = iso(self.now), None
