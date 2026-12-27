@@ -222,6 +222,43 @@ def test_unknown_traffic_is_none_and_not_zero():
     assert s["conversion14"] is None
 
 
+def listed(store, name="alpha", **more):
+    """A repository as the list of repositories alone leaves it: GitHub has not been asked about anything else yet."""
+    row = {"name": name, "slot": store.slot_for(name), "created_at": ago(400), "url": f"https://example.org/{name}"}
+    store.upsert("repos", ("name",), [row | more])
+
+
+def test_figures_github_never_answered_about_are_unknown_in_the_summary():
+    store = Store(":memory:")
+    listed(store)
+    s = Metrics(store, NOW).summary()
+    assert (s["downloads"], s["open_issues"], s["open_prs"], s["watchers"]) == (None, None, None, None)
+    assert Metrics(store, NOW).summary("alpha")["downloads"] is None
+    ok = {"last_ok": iso(NOW), "last_try": iso(NOW), "error": None}
+    store.upsert("sync", ("repo", "part"), [{"repo": "alpha", "part": "releases", **ok}])
+    store.run("update repos set open_issues=0, open_prs=2, watchers=0")
+    s = Metrics(store, NOW).summary()
+    assert (s["downloads"], s["open_issues"], s["open_prs"], s["watchers"]) == (0, 0, 2, 0)
+
+
+def test_a_sum_is_unknown_while_one_repository_is_unknown():
+    store = Store(":memory:")
+    listed(store, "alpha", open_issues=3, watchers=1)
+    listed(store, "beta")
+    m = Metrics(store, NOW)
+    assert m.summary("alpha")["open_issues"] == 3
+    assert m.summary()["open_issues"] is None and m.summary()["watchers"] is None
+
+
+def test_assistants_get_null_and_not_zero_for_unknown_figures(tmp_path):
+    path = tmp_path / "sternwarte.db"
+    with Store(path) as store:
+        listed(store)
+    answer = json.dumps(call(path, "list_repositories")["structuredContent"])
+    assert answer.count('"downloads": null') == 1 and '"open_issues": 0' not in answer
+    assert "null means unknown" in mcp.INSTRUCTIONS
+
+
 def issue(number=1, days=3, comments=0, association="NONE", kind="User"):
     return {"number": number, "title": "Crash\n\u202eon start", "user": {"login": "x", "type": kind}, "state": "open",
             "author_association": association, "comments": comments, "created_at": ago(days), "closed_at": None,
