@@ -17,7 +17,8 @@ from .github import GitHub
 from .mcp import serve_stdio
 from .metrics import Metrics
 from .oauth import OAuth, hash_passphrase
-from .publications import Publications, date_from_url
+from .outside import Outside
+from .publications import Publications, date_from_url, fetch
 from .store import Store
 from .web import DashboardHandler, McpHandler, make_server
 
@@ -96,7 +97,7 @@ def publication(config: Config, args: argparse.Namespace) -> None:
         if not at:
             sys.exit("--date YYYY-MM-DD is needed; only posts on X carry their date in the address")
         store.run("delete from publications where repo=? and url=?", repo, args.url)
-        Publications(config, store, GitHub(), now).add(
+        Publications(config, store, GitHub(), now, Outside(fetch)).add(
             repo,
             args.url,
             title=args.title or args.url.partition("//")[2],

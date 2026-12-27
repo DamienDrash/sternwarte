@@ -7,7 +7,7 @@ All settings are environment variables.
 | `STERNWARTE_OWNER` | required | GitHub login whose repositories are observed |
 | `STERNWARTE_SINCE` | `2008-01-01` | only repositories created on or after this day |
 | `STERNWARTE_EXCLUDE` | empty | repository names to leave out, separated by commas |
-| `STERNWARTE_INCLUDE_PRIVATE` | `false` | also observe private repositories; their names and issue titles then appear in the dashboard **and over MCP** |
+| `STERNWARTE_INCLUDE_PRIVATE` | `false` | also observe private repositories; their names and issue titles then appear in the dashboard **and over MCP**. No service other than `api.github.com` is asked about them, so publications are found for them only through referring sites and feeds |
 | `GITHUB_TOKEN_FILE` | empty | file with the token, read again before every collection |
 | `GITHUB_TOKEN` | empty | the token itself, if you prefer no file |
 | `STERNWARTE_FEEDS` | empty | RSS or Atom addresses to search for your repositories, separated by commas |

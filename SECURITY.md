@@ -11,6 +11,7 @@ public issue. You get an answer within 7 days. Only the newest version is suppor
 | Stranger connects to the MCP endpoint | OAuth with PKCE and a passphrase; redirects only to ChatGPT and Claude; attempts limited |
 | Stolen database | codes, tokens and client secrets are stored as digests |
 | Hostile answer of a searched service or feed | https only, 4 MB limit, feeds with a document type are refused, only http(s) links are stored |
+| Names of private repositories | leave for `api.github.com` only; every other source has to pass one gate that refuses them |
 | Text by strangers in titles or logins | rendered as text, never as HTML; strict Content-Security-Policy; towards the model see [docs/MCP.md](docs/MCP.md#what-protects-the-endpoint) |
 
 No external security review has taken place.

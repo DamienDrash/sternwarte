@@ -4,6 +4,7 @@
 |---|---|
 | `github.py` | GET requests with a token, without one, or through `gh` |
 | `collect.py` | one collection run; every part fails on its own and is logged in the table `sync` |
+| `outside.py` | the only way to services other than GitHub; refuses requests about private repositories |
 | `publications.py` | finds publications; each source is asked at most once a day |
 | `pypi.py` | downloads of the Python package, asked at most once a day |
 | `shape.py` | checks that an answer has the expected form |
@@ -29,8 +30,10 @@
 - **A publication is compared with its own past.** The week before is the yardstick, so no control group is needed. That
   shows a coincidence in time and never a cause; the page and the MCP server say so.
 - **PyPI downloads stay apart.** They count requests, many of them by machines, and would drown the downloads of releases.
-  A package counts only if it has the name of the repository and its page links back. Private repositories are never
-  asked for, because the request would tell their name to PyPI.
+  A package counts only if it has the name of the repository and its page links back.
+- **The name of a private repository goes to GitHub alone.** Every source gets an `Outside` instead of a function that
+  fetches, and has to say which repository a request is about; requests about private ones are refused there. A new
+  source inherits this, and a test runs all sources with a private repository and reads every address.
 - **A star's place depends on its repository and its order**, not on chance, so the sky looks the same on every visit.
   The dust and the background are decoration, and the page says so.
 - **Up to 60 stars, a repository is drawn as a constellation**: each star is tied to the nearest older one.

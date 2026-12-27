@@ -3,7 +3,6 @@
 import base64
 import json
 import re
-import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -13,6 +12,7 @@ from urllib.parse import quote, urlsplit
 
 from .config import Config
 from .github import GitHub, GitHubError
+from .outside import Outside, is_public
 from .shape import UnexpectedAnswer, record, records
 from .store import Store
 
@@ -111,8 +111,8 @@ def feed_entries(body: bytes) -> list[dict]:
 
 
 class Publications:
-    def __init__(self, config: Config, store: Store, github: GitHub, now: datetime, get=fetch, pause=time.sleep):
-        self.config, self.store, self.github, self.now, self.get, self.pause = config, store, github, now, get, pause
+    def __init__(self, config: Config, store: Store, github: GitHub, now: datetime, outside: Outside):
+        self.config, self.store, self.github, self.now, self.outside = config, store, github, now, outside
         self.stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def add(self, repo: str, url: str, **values) -> None:
@@ -131,14 +131,18 @@ class Publications:
         self.store.upsert("publications", ("repo", "url"), [row])
 
     def parts(self, repo: dict) -> list[tuple[str, object]]:
-        """What to look up for a repository now; each source at most once a day."""
+        """What to look up for a repository now; each source at most once a day. For a private one only what is already
+        stored: nobody else is asked about it, nor is its name searched for in public repositories on GitHub."""
         name = repo["name"]
-        work = [("hackernews", lambda: self.hacker_news(repo))]
+        work = []
+        if is_public(repo):
+            if self.github.authenticated:
+                work.append(("lists", lambda: self.lists(name, repo["created_at"])))
+            work.append(("hackernews", lambda: self.hacker_news(repo)))
+            if self.config.x_token:
+                work.append(("x", lambda: self.x(repo)))
         if self.github.authenticated:
-            work.insert(0, ("lists", lambda: self.lists(name, repo["created_at"])))
             work.append(("sites", lambda: self.sites(repo)))
-        if self.config.x_token:
-            work.append(("x", lambda: self.x(name)))
         return [(part, job) for part, job in work if self._due(name, part)]
 
     def _last(self, repo: str, part: str) -> datetime | None:
@@ -165,7 +169,7 @@ class Publications:
             done = (pull.get("pull_request") or {}).get("merged_at")
             if done or not merged.get(where, ("", False))[1]:
                 merged[where] = (done or pull["closed_at"], bool(done))
-        self.pause(7)  # GitHub allows ten code searches a minute
+        self.outside.pause(7)  # GitHub allows ten code searches a minute
         code = records(record(self.github.get(f"/search/code?q={term}&per_page=100"))["items"])
         listed: dict[str, str] = {}
         for c in code:
@@ -219,7 +223,7 @@ class Publications:
     def hacker_news(self, repo: dict) -> None:
         for term in self._names(repo):
             address = "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=100&query=" + quote(f'"{term}"')
-            for hit in records(record(json.loads(self.get(address)))["hits"]):
+            for hit in records(record(json.loads(self.outside.get(address, about=repo)))["hits"]):
                 text = " ".join(str(hit.get(k) or "") for k in ("url", "story_text", "comment_text", "title"))
                 if term.lower() not in text.replace("&#x2F;", "/").lower():
                     continue
@@ -230,17 +234,19 @@ class Publications:
                     reach=hit.get("points"), comments=hit.get("num_comments"), site="news.ycombinator.com",
                 )  # fmt: skip
 
-    def x(self, name: str) -> None:
+    def x(self, repo: dict) -> None:
         """The official search of the last seven days. X charges per post, so each run asks only for newer ones."""
+        name = repo["name"]
         last = self._last(name, "x")
         start = max(last or self.now - timedelta(days=7), self.now - timedelta(days=7)) + timedelta(minutes=1)
         query = quote(f'url:"github.com/{self.config.owner}/{name}" -is:retweet')
         answer = record(
             json.loads(
-                self.get(
+                self.outside.get(
                     f"https://api.x.com/2/tweets/search/recent?query={query}&max_results=100"
                     f"&tweet.fields=created_at,public_metrics&start_time={start:%Y-%m-%dT%H:%M:%SZ}",
                     self.config.x_token,
+                    about=repo,
                 )
             )
         )
@@ -254,7 +260,7 @@ class Publications:
 
     def feed(self, address: str, repos: list[dict]) -> None:
         try:
-            entries = feed_entries(self.get(address))
+            entries = feed_entries(self.outside.get(address, about=None))
         except (ValueError, ET.ParseError) as e:
             raise GitHubError(0, address, f"unreadable feed: {e}") from None
         for entry in entries:

@@ -3,6 +3,8 @@
 ## Where Sternwarte looks
 
 Each source is asked at most once a day per repository. A source that fails is logged and costs no other figure.
+Private repositories are not searched for at all: only referring sites and your feeds, which are read without naming a
+repository, can bring entries for them.
 
 | Source | Finds | Date |
 |---|---|---|
