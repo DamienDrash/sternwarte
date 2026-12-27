@@ -1,15 +1,44 @@
-"""The page as it is served."""
+"""The page as it is served, and the demo that shows every form it has."""
 
 import json
 import re
 from datetime import UTC, datetime
 
+import pytest
 from test_sternwarte import running
 
 from sternwarte import demo, oauth
 from sternwarte.config import Config
+from sternwarte.instrument import payload
+from sternwarte.metrics import Metrics
 from sternwarte.store import Store
 from sternwarte.web import PAGE_CSP, STATIC, DashboardHandler, McpHandler, make_server
+
+
+@pytest.fixture(scope="module")
+def shown():
+    now = datetime.now(UTC)
+    with Store(":memory:") as store:
+        demo.fill(store, now)
+        return payload(Metrics(store, now))
+
+
+def test_the_demo_shows_every_form_the_page_has(shown):
+    found = shown["event"]
+    assert found["repo"] == "lunar-lint" and (found["before"], found["stars"]) == (26, 17)
+    first, second = found["candidates"]
+    assert [s["stage"] for s in first["stages"]] == ["probable", "supported"] and second["stages"][0][
+        "stage"
+    ] == "possible"
+    assert (first["stars_before"], first["stars_after"]) == (5, 12)
+    assert {j["repo"] for j in shown["jumps"]} >= {"orbit-db", "pulsar-cli", "lunar-lint"}
+    assert {p["verdict"] for p in shown["publications"]} >= {"clear", "shared", "none", "early", "undated"}
+    assert {s["precision"] for s in shown["stars"]} == {"exact", "day"}
+    assert {s["name"]: s["state"] for s in shown["sources"]}["pypi"] == "failing"
+    recorded = {t["day"] for t in shown["traffic"]}
+    assert len(recorded) == demo.RECORDED - 1  # one day was never fetched
+    assert all(p["url"].startswith("https://example.org/") for p in shown["publications"])
+    assert shown["total"]["stars"] == len(shown["stars"]) == 1090
 
 
 def test_the_demo_is_written_with_the_page_and_marked(tmp_path):
