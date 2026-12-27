@@ -7,7 +7,7 @@ export default {
     // Verlauf
     sprungMarke: (n, tage) => `<b>+${z(n, "de")}</b> in ${tage === 1 ? "einem Tag" : tage + " Tagen"}`,
     verlaufLiesKurz: "<b>Höhe = Sterne.</b> Abstand von der Mitte = Zeit. Jeder Arm steigt mit jedem Stern um eine Stufe.",
-    verlaufLies: (schritt) => `<b>Die Scheibe bleibt liegen.</b> Der Abstand von der Mitte ist die Zeit, wie in der Galaxie. Jeder Arm steigt mit jedem Stern um eine Stufe. Am Ende steht das Lot mit der Zahl, jede Kerbe sind ${z(schritt, "de")} Sterne.`,
+    verlaufLies: (schritt) => `<b>Die Scheibe bleibt liegen.</b> Der Abstand von der Mitte ist die Zeit, wie in der Galaxie. Jeder Arm steigt mit jedem Stern um eine Stufe. Am Ende steht das Lot mit der Zahl${schritt ? `, jede Kerbe sind ${z(schritt, "de")} Sterne` : ""}.`,
     verlaufKopf: (wer, monat) => `Sterne · ${wer} · Verlauf seit ${monat}`, verlaufKopfLeer: (wer) => `Sterne · ${wer} · noch keiner`,
     verlaufZeig: (name, tag, nr) => `<b>${name}</b> · ${tag} · ${z(nr, "de")} ${nr === 1 ? "Stern" : "Sterne"}`,
     verlaufTitel: (tag) => `Sterne je Repo am ${tag}`, verlaufSpalten: ["Repo", "Sterne", "7 Tage", "30 Tage", "erster Stern"], verlaufFuss: "Die Zahlen sind die gezeichneten Punkte.",
@@ -29,10 +29,8 @@ export default {
     seitenZeile: "Beliebte Seiten", seiteZeile: (name) => `Beliebte Seite: ${name}`,
     aufrufe: (n) => `${z(n, "de")} ${n === 1 ? "Aufruf" : "Aufrufe"}`, besucherN: (n) => `${z(n, "de")} Besucher`,
     herkunftLiesKurz: (sterne) => `<b>Je dicker der Strom, desto mehr Besucher.</b> Verteilt nach GitHubs 14-Tage-Liste je Repo; wer woher kam, ist nicht bekannt. ${sterne === 0 ? "Dazu kein neuer Stern." : sterne === 1 ? "Dazu ein neuer Stern. Von wem, ist nicht bekannt." : `Dazu ${z(sterne, "de")} neue Sterne. Von wem, ist nicht bekannt.`}`,
-    herkunftLies: ({ je, tage, von, bis, uebrige, sterne, unbekannt, unterwegs }) => `<b>Lichtströme laufen in die Arme ein.</b> Jedes Korn steht für ${je === 1 ? "einen Besucher" : "etwa " + z(je, "de") + " Besucher"} ${tage === 1 ? `vom ${bis}` : `der Tage vom ${von} bis zum ${bis}`} auf dem Weg zu seinem Repo. `
-      + `GitHub nennt Verweise nur als Liste über 14 Tage je Repo, nicht je Besucher: Das Bild verteilt die Besucher dieser Tage nach den Anteilen der Liste. Wer woher kam, ist nicht bekannt. Besucher von Tagen außerhalb der Liste stehen bei »${uebrige}«. `
-      + `Je dicker der Strom, desto mehr Besucher. Die Zahl steht an der Quelle${je === 1 ? "" : ", gerundet"}.<br><br>`
-      + (sterne === 0 ? "Im selben Zeitraum kam kein neuer Stern." : sterne === 1 ? "<b>Ein neuer Stern</b> im selben Zeitraum leuchtet heller. Ob er von einem der Besucher kam, ist nicht bekannt." : `<b>${z(sterne, "de")} neue Sterne</b> im selben Zeitraum leuchten heller. Wer von den Besuchern einen Stern gab, ist nicht bekannt.`)
+    herkunftLies: ({ je, sterne, unbekannt, unterwegs }) => `<b>Lichtströme laufen in die Arme ein.</b> Jedes Korn steht für ${je === 1 ? "einen" : "etwa " + z(je, "de")} Besucher. Je dicker der Strom, desto mehr kamen von dort. Verteilt nach GitHubs 14-Tage-Liste je Repo; wer woher kam, ist nicht bekannt.<br><br>`
+      + (sterne === 0 ? "In derselben Zeit kam kein neuer Stern." : sterne === 1 ? "<b>Ein neuer Stern</b> aus derselben Zeit leuchtet heller. Von wem, ist nicht bekannt." : `<b>${z(sterne, "de")} neue Sterne</b> aus derselben Zeit leuchten heller. Von wem, ist nicht bekannt.`)
       + (unbekannt ? (unbekannt === 1 ? " Ein Tag in diesem Zeitraum ist unbekannt (kein Abruf)." : ` ${unbekannt} Tage in diesem Zeitraum sind unbekannt (kein Abruf).`) : "")
       + (unterwegs ? ` Der ${unterwegs} ist noch unterwegs.` : ""),
     nixUnbekannt: "<b>Für diesen Zeitpunkt sind keine Besucher aufgezeichnet.</b><br>Unbekannt, nicht null.",
@@ -60,7 +58,7 @@ export default {
     // Growth
     sprungMarke: (n, tage) => `<b>+${z(n, "en")}</b> in ${tage === 1 ? "one day" : tage + " days"}`,
     verlaufLiesKurz: "<b>Height = stars.</b> Distance from the centre = time. Each arm rises one step with every star.",
-    verlaufLies: (schritt) => `<b>The disc stays flat.</b> The distance from the centre is time, as in the galaxy. Each arm rises one step with every star. At its end stands the plumb line with the figure; each notch is ${z(schritt, "en")} stars.`,
+    verlaufLies: (schritt) => `<b>The disc stays flat.</b> The distance from the centre is time, as in the galaxy. Each arm rises one step with every star. At its end stands the plumb line with the figure${schritt ? `; each notch is ${z(schritt, "en")} stars` : ""}.`,
     verlaufKopf: (wer, monat) => `stars · ${wer} · growth since ${monat}`, verlaufKopfLeer: (wer) => `stars · ${wer} · none yet`,
     verlaufZeig: (name, tag, nr) => `<b>${name}</b> · ${tag} · ${z(nr, "en")} ${nr === 1 ? "star" : "stars"}`,
     verlaufTitel: (tag) => `Stars per repository on ${tag}`, verlaufSpalten: ["Repository", "Stars", "7 days", "30 days", "First star"], verlaufFuss: "The figures are the points drawn.",
@@ -82,10 +80,8 @@ export default {
     seitenZeile: "Popular pages", seiteZeile: (name) => `Popular page: ${name}`,
     aufrufe: (n) => `${z(n, "en")} ${n === 1 ? "view" : "views"}`, besucherN: (n) => `${z(n, "en")} ${n === 1 ? "visitor" : "visitors"}`,
     herkunftLiesKurz: (sterne) => `<b>The thicker the stream, the more visitors.</b> Spread by GitHub's 14-day list per repository; which visitor came from where is not known. ${sterne === 0 ? "No new star with them." : sterne === 1 ? "One new star with them. From whom is not known." : `${z(sterne, "en")} new stars with them. From whom is not known.`}`,
-    herkunftLies: ({ je, tage, von, bis, uebrige, sterne, unbekannt, unterwegs }) => `<b>Streams of light run into the arms.</b> Each grain stands for ${je === 1 ? "one visitor" : "about " + z(je, "en") + " visitors"} ${tage === 1 ? `of ${bis}` : `of the days from ${von} to ${bis}`}, on the way to its repository. `
-      + `GitHub names referrers only as a list over 14 days per repository, not per visitor: the picture spreads the visitors of those days by the shares of that list. Which visitor came from where is not known. Visitors of days outside the list are in “${uebrige}”. `
-      + `The thicker the stream, the more visitors. The figure stands at the source${je === 1 ? "" : ", rounded"}.<br><br>`
-      + (sterne === 0 ? "No new star came in the same period." : sterne === 1 ? "<b>One new star</b> from the same period shines brighter. Whether it came from one of the visitors is not known." : `<b>${z(sterne, "en")} new stars</b> from the same period shine brighter. Which of the visitors gave a star is not known.`)
+    herkunftLies: ({ je, sterne, unbekannt, unterwegs }) => `<b>Streams of light run into the arms.</b> Each grain stands for ${je === 1 ? "one visitor" : "about " + z(je, "en") + " visitors"}. The thicker the stream, the more came from there. Spread by GitHub's 14-day list per repository; which visitor came from where is not known.<br><br>`
+      + (sterne === 0 ? "No new star came in the same time." : sterne === 1 ? "<b>One new star</b> from the same time shines brighter. From whom is not known." : `<b>${z(sterne, "en")} new stars</b> from the same time shine brighter. From whom is not known.`)
       + (unbekannt ? (unbekannt === 1 ? " One day in this period is unknown (not fetched)." : ` ${unbekannt} days in this period are unknown (not fetched).`) : "")
       + (unterwegs ? ` ${unterwegs} is still on its way.` : ""),
     nixUnbekannt: "<b>No visitors are recorded for this moment.</b><br>Unknown, not zero.",

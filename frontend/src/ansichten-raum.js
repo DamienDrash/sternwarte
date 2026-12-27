@@ -78,7 +78,7 @@ export function baueRaum(name, { D, S, T, mobil, flach, W = 1440, H = 900, M: BM
       if (k === 0 && !hoch) for (let n = kerbe; n < g.n; n += kerbe) marke("y" + n, [g.p[0], hs * n, g.p[2]], fmt.zahl(n), "jahr rechts mittig", { aus: [] , dx: -8 }); });
     // A repository may have several earlier jumps: the first keeps the key "sp" + repo, later ones get a running number.
     if (f < 0 && !hoch) { const je = {}; for (const sp of D.spruenge) { const k = je[sp.repo] = (je[sp.repo] || 0) + 1; if (sp.t <= T) marke("sp" + sp.repo + (k > 1 ? "_" + k : ""), [sp.pos[0], hs * (sp.vor + sp.n * 0.6), sp.pos[2]], t("raum.sprungMarke", sp.n, sp.tage), "leise rechts mittig", { dx: -10, aus: AUS }); } }
-    lies(hoch || flach ? t("raum.verlaufLiesKurz") : t("raum.verlaufLies", kerbe));
+    lies(hoch || flach ? t("raum.verlaufLiesKurz") : t("raum.verlaufLies", nmax > kerbe ? kerbe : 0));
     const keiner = f >= 0 ? D.repos[f].leer : !D.sterne.length, erster = (r) => (r.leer || r.start > T ? t("raum.keiner") : fmt.tag(r.start));
     const ges = D.zaehle(T, f), ty = (Hmax * Math.sin(pol) - 100 * Math.cos(pol)) / (2 * Math.sin(pol)) + (hoch ? 0 : 5), hh = (Hmax - ty) * Math.sin(pol);
     return { name, lies: liesText, key: `verlauf|${f}|${gr}`, zeichnung, marken, farbart: 1, fluss: false, namen: null, korn: () => null,
@@ -94,7 +94,8 @@ export function baueRaum(name, { D, S, T, mobil, flach, W = 1440, H = 900, M: BM
     const liste = D.repos.filter((r) => r.start <= T).sort((a, c) => c.n - a.n), ges = D.zaehle(T), zahl = {}; for (const r of D.repos) zahl[r.i] = D.zaehle(T, r.i);
     // Without any star there is no share to name: the word says so, never a percentage of nothing.
     const lage = E.lage(T), pz = (n) => (ges ? t("raum.prozent", (n / ges) * 100) : t("raum.nochKeinStern"));
-    const C = 1.5, rad = (n) => C * Math.sqrt(n), pol = hoch || flach ? 0.4 : 0.78, quetsch = Math.cos(pol);
+    // Few stars in all get larger galaxies: the scale serves the comparison within one picture, and the names keep their size.
+    const gros = Math.min(4, Math.max(1, Math.sqrt(300 / Math.max(1, D.sterne.length)))), C = 1.5 * gros, rad = (n) => C * Math.sqrt(n), pol = hoch || flach ? 0.4 : 0.78, quetsch = Math.cos(pol);
     // Packing: the largest galaxy in the middle, the others settle against it. Under each one room remains for its name. Fixed for all moments.
     // In portrait the packing follows the measured field: each galaxy gets as much room below it as its mark really needs in the picture.
     // For that the scale must be known, which only follows from the packing. So it is approximated in a few steps.
@@ -129,7 +130,7 @@ export function baueRaum(name, { D, S, T, mobil, flach, W = 1440, H = 900, M: BM
         marke("n" + r.i, [o[0], 0, o[1] + v * P.zr], einzeilig ? `${farbe(c)}<b>${r.name}</b> ${fmt.zahl(n)}` : `${farbe(c)}<b>${r.name}</b><br><b>${fmt.zahl(n)}</b> · ${pz(n)}${plus}`, ob ? "mitte ueber" : "mitte", { aus: [[0, 4 * v], [0, 8 * v]], pflicht: true, klemm: true }); continue; }
       marke("n" + r.i, [o[0], 0, o[1] + rad(r.n) + 2.2], `${farbe(c)}<b>${r.name}</b><br><b>${fmt.zahl(n)}</b> · ${pz(n)}${plus}`, "mitte", { dy: hoch || flach ? 5 : 0, aus: [[0, 10], [0, -8], [0, 18], ...(hoch || flach ? [] : drueber(r))], pflicht: true }); /* if there is no room below, it stands above */ }
     lies((hoch || flach ? t("raum.anteileLiesKurz") : t("raum.anteileLies")) + (ges ? "" : " " + t("haupt.keinStern")));
-    const ortStern = (s) => { const o = ort[s.repo], rr = C * Math.sqrt(s.nr - 0.5), w = D.repos[s.repo].basis + (s.nr % 2) * Math.PI + 2.6 * Math.log(1 + rr / 5) + (fr(s.saat * 7.3) + fr(s.saat * 3.1) - 1) * (0.55 + 1.2 * Math.exp(-rr / 5)); return [o[0] + rr * Math.cos(w), (fr(s.saat * 29) - 0.5) * 2.4 * (0.4 + 1.6 * Math.exp(-rr / 7)), o[1] + rr * Math.sin(w), f < 0 || f === s.repo ? 1 : 0.3]; };
+    const ortStern = (s) => { const o = ort[s.repo], rr = C * Math.sqrt(s.nr - 0.5), w = D.repos[s.repo].basis + (s.nr % 2) * Math.PI + 2.6 * Math.log(1 + rr / (5 * gros)) + (fr(s.saat * 7.3) + fr(s.saat * 3.1) - 1) * (0.55 + 1.2 * Math.exp(-rr / (5 * gros))); return [o[0] + rr * Math.cos(w), (fr(s.saat * 29) - 0.5) * 2.4 * (0.4 + 1.6 * Math.exp(-rr / 7)), o[1] + rr * Math.sin(w), f < 0 || f === s.repo ? 1 : 0.3]; };
     return { name, neig: inReihe ? 0.1 : 1, lies: liesText, key: `anteile|${f}|${gr}`, zeichnung, marken, farbart: 1, fluss: false, namen: null, korn: () => null,
       pose: { az: Math.PI / 2, pol, x: 0, y: 0, z: 0, ...passe(W, H, hoch ? 34 : 28, hw, hz * quetsch, hoch || flach ? randA : { ...rand, l: 250, r: 40, t: ob + 20, b: un + 56 }, inReihe ? 1 : 1.03) }, buehne: { kern: 0, nebel: 1.5, nebelMass: 0.5, dunkel: 0, ton: 0.1, fern: 0.8, frei: true },
       kopf: [fmt.zahl(ges), t("raum.anteileKopf", liste.length)],
@@ -175,7 +176,7 @@ export function baueRaum(name, { D, S, T, mobil, flach, W = 1440, H = 900, M: BM
     marke("seiten", null, !seiten ? t("raum.seitenUnbekannt") : hoch || flach ? t("raum.seitenKurz", seiten.slice(0, 2).map((x) => `${x.name} ${fmt.zahl(x.count)}`).join(", ")) : t("raum.seitenLang", fmt.kurz(seiten.bis), sl(5)), "mitte ueber leise", { fest: (w, h, kr, pr) => { const o = pr([0, 0, 0]); return o && [hoch ? w / 2 : flach ? Math.max(o[0], F.l + 200) : o[0], F.b - (hoch ? 8 : flach ? 4 : 20)]; }, aus: [[0, -8], [0, -18]] }); }
   // Without a stream the text names the reason: nothing recorded yet, before recording began, days never fetched, counted and zero, or fewer visitors than one grain holds.
   const gezaehlt = !total && bekannt > 0, grund = total ? "" : D.besBis < 0 ? t("raum.liesNie") : b < D.besVon ? t("raum.liesVor", fmt.tag(D.REC0 + D.besVon * TAG)) : !bekannt ? t("raum.liesLuecke") : bsum === 0 ? t("raum.liesNull") : t("raum.liesZuWenig", kJ);
-  if (total) lies(hoch || flach ? t("raum.herkunftLiesKurz", sterne) : t("raum.herkunftLies", { je: kJ, tage, von: fmt.kurz(t0), bis: fmt.kurz(t1 - TAG), uebrige: D.QUELLEN[4], sterne, unbekannt, unterwegs }));
+  if (total) lies(hoch || flach ? t("raum.herkunftLiesKurz", sterne) : t("raum.herkunftLies", { je: kJ, sterne, unbekannt, unterwegs }));
   else { marke("nix", [0, 40, 0], !gezaehlt ? t("raum.nixUnbekannt") : bsum === 0 ? t("raum.nixNull") : t("raum.nixZuWenig"), "mitte auflicht"); lies(grund); }
   const ty = hoch ? 36 : 30, hw = hoch ? 104 : 196, hh = hoch ? 100 : 78;
   return { name, lies: liesText, key: `herkunft|${f}|${b}|${gr}`, zeichnung, marken, farbart: 2, fluss: true, namen: null,

@@ -127,7 +127,8 @@ void main(){ float r=length(vUv); if(r>1.) discard;
 const SCHEIBE_FS = `
 varying vec2 vP; uniform float uKern,uNow,uLeben,uMorph,uRand; ${RAUSCH}
 void main(){ float r=length(vP), w=atan(vP.y,vP.x);
-  float sp=fbm(vec2(w*2.2-log(1.+r*.03)*8.+uNow*.004*uLeben,r*.09));
+  // the angle jumps from pi to -pi: before the jump the noise fades into its own continuation, otherwise a seam cuts through the disc
+  float u=w*2.2-log(1.+r*.03)*8.+uNow*.004*uLeben, sp=mix(fbm(vec2(u,r*.09)),fbm(vec2(u-13.8230077,r*.09)),smoothstep(1.6,3.14159265,w));
   float I=exp(-r/3.4)*.9+exp(-r/10.)*.34*(.5+.9*sp)+exp(-r/36.)*.06*(.2+1.5*sp*sp);
   vec3 c=mix(vec3(1.,.93,.78),vec3(1.,.5,.2),smoothstep(0.,26.,r)); c=mix(c,vec3(.45,.55,.9),smoothstep(30.,80.,r));
   gl_FragColor=vec4(c*I*uKern*smoothstep(uRand+8.,uRand-6.,r)*(1.-uMorph),1.); }`;

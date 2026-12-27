@@ -144,7 +144,7 @@ export function baueRad(name, { D, S, T, mobil, flach, M }) {
       if (ax < -40 || ax > W + 40) continue; let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (Math.hypot(ax + (bx - ax) * m - cx, ay + (by - ay) * m - cy) > Rr + 3) lo = m; else hi = m; }
       faden(F, ax, ay, ax + (bx - ax) * lo, ay + (by - ay) * lo); }
     for (const t0 of [tag0 - TAG, tag0]) for (let h = 0; h < 24; h += 3) { const th = t0 + h * STD, a = (th - T) * k, x = cx + rb * Math.sin(a), y = cy - rb * Math.cos(a); if ((!eng && x < 430 && y > H - 150) || (fl && y > G.rand - 78)) continue; marke(`h${t0 === tag0 ? "" : "g"}${h}`, Pt(rb - 13, th), h === 0 ? `<b>${fmt.wt(th)} ${fmt.kurz(th)}</b>` : String(h).padStart(2, "0") + (h === 12 ? " " + t("haupt.uhr") : ""), "achse mitte" + (t0 === tag0 ? "" : " leise")); }
-    marke("yb", Pf(rb, (eng ? 9 : 12) / rb), t("rad.umMitternacht", fmt.zahl(basis), eng), "summe mittig");
+    marke("yb", Pf(rb, (eng ? 9 : 12) / rb), t("rad.umMitternacht", fmt.zahl(basis), eng), "summe mittig", { dy: -11 });
     // The figure at the top step is the count at the reading line: it includes the stars of the day without a known time of day.
     if (da) marke("yd", Pf(rb + da * st, (eng ? 9 : 12) / rb), t("rad.sterneFett", fmt.zahl(basis + neu), basis + neu), "mittig hell");
     if (licht) { for (const kd of E.kand) { const nl = kd.id === "k1", a = (kd.t - T) * k, re = rK(kd), x = cx + re * Math.sin(a), y = cy - re * Math.cos(a), stufe = t("haupt.stufe")[E.stufeVon(kd, T) || "moeglich"]; if (x < 4) continue;
