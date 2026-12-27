@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from .config import Config
 from .github import GitHub
+from .outside import Outside, is_public
 from .publications import Publications, fetch
 from .pypi import PyPI
 from .shape import UnexpectedAnswer, count, record, records, text
@@ -43,8 +44,9 @@ class Collector:
         self.config, self.store, self.github = config, store, github
         self.now = now or datetime.now(UTC)
         self.today = self.now.date()
-        self.publications = Publications(config, store, github, self.now, get, pause)
-        self.pypi = PyPI(config, store, self.now, get, pause)
+        outside = Outside(get, pause)
+        self.publications = Publications(config, store, github, self.now, outside)
+        self.pypi = PyPI(config, store, self.now, outside)
 
     def run(self) -> list[str]:
         """Returns the failures of this run as readable lines. Without the list of repositories nothing else is asked:
@@ -59,7 +61,7 @@ class Collector:
         for repo in repos:
             for part, work in self.publications.parts(repo):
                 self._part(repo["name"], part, work, failures)
-            if self.pypi.due(repo):
+            if is_public(repo) and self.pypi.due(repo):
                 self._part(repo["name"], "pypi", lambda r=repo: self.pypi.collect(r), failures)
         for address in self.config.feeds:
             self._part("*", f"feed {address}", lambda a=address: self.publications.feed(a, repos), failures)

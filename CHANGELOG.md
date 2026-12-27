@@ -15,6 +15,7 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 ### Changed
 - Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
 - The daily backup is written after a failed collection too, and a failed backup is reported
+- Private repositories (`STERNWARTE_INCLUDE_PRIVATE`) are looked up nowhere but at `api.github.com`; for them, publications come from referring sites, feeds and by hand
 - New icon: an observatory with a telescope
 - Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
 - Charts on a phone are drawn narrower, so their text stays readable
