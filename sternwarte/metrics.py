@@ -28,6 +28,11 @@ def who(star: dict) -> str | None:
     return None if star["login"].startswith("?") else star["login"]
 
 
+def _known_sum(values: list[int | None]) -> int | None:
+    """A sum is unknown while one of its parts is: without it the rest would pass for the whole."""
+    return None if any(v is None for v in values) else sum(values)
+
+
 def _compare(values: list[int | None], width: float, least: int) -> dict | None:
     """Seven days before (values 0 to 6) against the days from the event on (7 to 13), scaled to the days known.
 
@@ -166,6 +171,11 @@ class Metrics:
             1 for s in self.stars if s["repo"] in names and s["removed_at"] is None and lo <= s["starred_at"][:10] <= hi
         )
         comparable = self.covered(7, 7, repo)
+        asked = {s["repo"] for s in self.store.rows("select repo from sync where part='releases' and last_ok not null")}
+        downloads = [
+            sum(x["downloads"] or 0 for x in releases if x["repo"] == r["name"]) if r["name"] in asked else None
+            for r in rows
+        ]
 
         def pair(kind: str, field: str) -> dict:
             previous = self.traffic_sum(kind, field, 7, 7, repo) if comparable else None
@@ -182,12 +192,13 @@ class Metrics:
             "cloners": pair("clones", "uniques"),
             "forks": sum(r["forks"] or 0 for r in rows),
             "forks_7d": self.snapshot_delta("forks", 7, repo),
-            "watchers": sum(r["watchers"] or 0 for r in rows),
-            "downloads": sum(r["downloads"] or 0 for r in releases),
+            # None until GitHub has answered once: about the repository itself, its releases, its issues.
+            "watchers": _known_sum([r["watchers"] for r in rows]),
+            "downloads": _known_sum(downloads),
             "downloads_7d": self.snapshot_delta("downloads", 7, repo),
             "pypi": self.pypi_downloads(repo),
-            "open_issues": sum(r["open_issues"] or 0 for r in rows),
-            "open_prs": sum(r["open_prs"] or 0 for r in rows),
+            "open_issues": _known_sum([r["open_issues"] for r in rows]),
+            "open_prs": _known_sum([r["open_prs"] for r in rows]),
             "conversion14": round(100 * stars14 / visitors14, 1) if visitors14 else None,
             "last_release": max((r["published_at"] for r in releases if r["published_at"]), default=None),
         }

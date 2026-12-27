@@ -129,7 +129,8 @@ TOOLS = {
         list_repositories,
         "List repositories",
         "All observed repositories with stars, visitors, clones, downloads (without checksums, signatures and "
-        "manifests), downloads from PyPI, open issues and star rate.",
+        "manifests), downloads from PyPI, open issues and star rate. downloads, open_issues, open_prs and watchers "
+        "are null until GitHub has answered about them once; a total is null while one repository is unknown.",
         {},
         [],
     ),
