@@ -203,7 +203,7 @@ function figurRaster(pr, T) { if (!(mobil || flach) || !himmel) return (figC = n
   return (figC = { sig, z, cols, rows, c, pk }); }
 function beschrifte() {
   markenLauf++; const T = ring.Z.T, lage = E.lage(T), belegt = [], pr = (p) => himmel.projiziere(p[0], p[1], p[2]), m = himmel.morph(), imHimmel = S.ansicht === "himmel" && m < 0.15, imBild = S.ansicht !== "himmel" && m > 0.9 && ansicht && ansicht.name === S.ansicht;
-  const kr = $("kopf").getBoundingClientRect(), sp1 = (q) => { q.sperr = true; belegt.push(q); }; sp1([kr.left - 10, kr.top, kr.right + 10, kr.bottom + 6]); if (flach) { const wr = $("werk").getBoundingClientRect(); sp1([wr.left - 6, 0, W, wr.bottom + 2]); }
+  const kr = $("kopf").getBoundingClientRect(), sp1 = (q) => { q.sperr = true; belegt.push(q); }; sp1([kr.left - 10, kr.top, kr.right + 10, kr.bottom + 6]); if (flach || mobil) { const wr = $("werk").getBoundingClientRect(); sp1([wr.left - 6, 0, W, wr.bottom + 2]); }
   const anker = $("anker"); if (!mobil) anker.style.top = Math.round(kr.bottom + (flach ? 8 : 26)) + "px"; else if (anker.style.top) anker.style.top = "";
   if (document.body.classList.contains("tief")) for (const id of ["zurueck", "blaettern"]) { const zr = $(id).getBoundingClientRect(); if (zr.width) sp1(mobil ? [zr.left - 14, zr.top - 8, zr.right + 14, zr.bottom + 12] : [zr.left - 6, zr.top + 4, zr.right + 6, zr.bottom - 4]); }
   if (anker.style.display !== "none") { const ar = anker.getBoundingClientRect(); sp1([ar.left - 8, ar.top - 8, ar.right + 8, ar.bottom + 8]);
