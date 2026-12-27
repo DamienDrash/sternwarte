@@ -9,7 +9,7 @@
 | `publications.py` | finds publications; each source is asked at most once a day |
 | `pypi.py` | downloads of the Python package, asked at most once a day |
 | `shape.py` | checks that an answer has the expected form |
-| `store.py` | SQLite schema, upserts, backup |
+| `store.py` | SQLite schema with migrations, upserts, backup and restore |
 | `metrics.py`, `texts.py` | figures, windows, warnings, briefing |
 | `mcp.py` | JSON-RPC and tools, independent of the transport |
 | `oauth.py` | authorization server for one person |
@@ -32,6 +32,8 @@
   shows a coincidence in time and never a cause; the page and the MCP server say so.
 - **PyPI downloads stay apart.** They count requests, many of them by machines, and would drown the downloads of releases.
   A package counts only if it has the name of the repository and its page links back.
+- **The schema has a number.** `pragma user_version` counts the steps in `MIGRATIONS`. Missing ones run in one transaction,
+  after a backup; without that backup nothing is changed. A released step is never edited, the next one is appended.
 - **Checked address, used address.** `net.py` looks a host up once, sorts out private and local addresses and connects to
   one of the rest, so a second answer of the name server changes nothing. Redirects take the same way. A token stays with
   the first host, and requests to GitHub follow no redirect to another one. A test fails if another module connects.
