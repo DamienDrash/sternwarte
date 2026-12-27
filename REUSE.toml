@@ -5,3 +5,10 @@ path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Damien Frigewski and the Sternwarte contributors"
 SPDX-License-Identifier = "Apache-2.0"
+
+# The bundle of the page contains three.js (https://threejs.org), which is under the MIT licence.
+[[annotations]]
+path = "sternwarte/static/instrument.js"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Damien Frigewski and the Sternwarte contributors", "2010-2024 three.js authors"]
+SPDX-License-Identifier = "Apache-2.0 AND MIT"

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .collect import iso
+from .instrument import payload
 from .metrics import Metrics
 from .store import Store
 
@@ -138,7 +139,7 @@ def build(target: Path) -> None:
     now = datetime.now(UTC)
     with Store(":memory:") as store:
         fill(store, now)
-        data = Metrics(store, now).dashboard() | {"demo": True}
+        data = payload(Metrics(store, now)) | {"demo": True}
     shutil.copytree(Path(__file__).parent / "static", target, dirs_exist_ok=True)
     (target / "api").mkdir(exist_ok=True)
-    (target / "api" / "dashboard.json").write_text(json.dumps(data))
+    (target / "api" / "instrument.json").write_text(json.dumps(data, separators=(",", ":")))

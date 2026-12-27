@@ -1,0 +1,223 @@
+:root{--hell:#f2f4f8;--matt:rgba(236,240,247,.8);--leise:rgba(236,240,247,.62);--bernstein:#ffb326;--rh:150px;--ub:env(safe-area-inset-bottom,0px);--ul:env(safe-area-inset-left,0px);--ur:env(safe-area-inset-right,0px);--ringh:calc(var(--rh) + var(--ub));--sf:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:var(--hell);font:400 16px/1.45 var(--sf);overflow:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+:focus{outline:none}:focus-visible{outline:1.5px solid #fff;outline-offset:4px}
+b{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#himmel{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#himmel.zieht{cursor:grabbing}#himmel.zeigt{cursor:pointer}
+#zeichnung{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#fuehr{stroke:rgba(255,255,255,.5);stroke-width:1;fill:none}#klammer{stroke:rgba(255,255,255,.8);stroke-width:1.25;fill:none}
+#kreuz{stroke:#fff;stroke-width:1.25;fill:none;opacity:0;transition:opacity .3s}#kreuz.da{opacity:1}
+#schicht{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#schicht>*,.name,.marke{position:absolute;left:0;top:0}
+.name,.marke,#tipp{text-shadow:0 0 3px #000,0 0 9px #000,0 0 18px #000;font-variant-numeric:tabular-nums;will-change:transform}
+/* Namen und Marken fangen keine Zeiger: der Himmel prüft erst Sterne, dann Beschriftungen. So liegt nie ein Stern unter einer unsichtbaren Fläche. */
+.name{pointer-events:none;font-size:14px;line-height:1.2;padding:3px 2px;white-space:nowrap;color:var(--hell)}
+.name::before{content:"";display:inline-block;width:12px;height:2px;background:var(--c,#fff);margin-right:7px;vertical-align:middle;position:relative;top:-1px}
+.name i{font-style:normal;color:var(--matt);margin-left:6px}
+.name em{font-style:normal;font-weight:600;margin-left:8px}
+.name.wahl b{border-bottom:1px solid #fff;padding-bottom:2px}.name.fern{color:var(--leise)}.name.fern b{font-weight:400}
+.marke{font-size:14px;line-height:1.35;white-space:nowrap;color:var(--matt)}.marke.summe{font-size:12px;color:var(--hell)}.marke.jahr{font-size:12px;letter-spacing:.1em;color:rgba(214,226,255,.72)}
+.marke b{color:var(--hell)}.marke.rechts{text-align:right}.marke.mitte{text-align:center}.marke.leise{color:var(--leise)}
+.marke.breit{white-space:normal;width:min(620px,84vw)}.marke.hell{color:var(--hell);font-weight:600}
+.marke.titel{font-size:15px;color:var(--hell);white-space:normal;width:min(760px,84vw)}
+.marke.auflicht{color:var(--hell);text-shadow:0 0 2px #000,0 0 5px #000,0 0 9px #000,0 0 16px #000,0 0 26px #000}
+button.marke{pointer-events:none;padding:6px 0}
+/* Marken der Datenansichten */
+.marke.schmal{white-space:normal;width:min(312px,84vw)}.marke.titel.schmal{font-size:14px;line-height:1.42;color:var(--matt)}
+.marke .lz{color:var(--leise);display:inline-block;margin-top:6px}.marke.titel .lz{margin-top:1px;font-size:13px}
+button.marke.wahl b:first-child{border-bottom:1px solid #fff}
+#tipp{font-size:13px;white-space:nowrap;pointer-events:none;color:var(--hell);opacity:0;transition:opacity .12s}
+#tipp.da{opacity:1}
+#lese.weicht,#unter.weicht{opacity:0!important}
+#tipp.zeile{white-space:normal;line-height:1.45;text-wrap:balance}
+#tipp.quer{font-size:12.5px;line-height:1.35}
+#tipp.zeile::after{content:"";position:absolute;left:var(--mx);top:var(--my);width:18px;height:18px;margin:-10px 0 0 -10px;border:1.25px solid #fff;border-radius:50%}
+#tipp.schmal{white-space:normal;width:max-content;max-width:min(250px,calc(100vw - 24px));text-align:center;text-wrap:balance;line-height:1.35;background:rgba(0,0,0,.78);box-shadow:0 0 14px 10px rgba(0,0,0,.78)}
+#kopf{position:fixed;left:calc(clamp(20px,3.4vw,52px) + var(--ul));top:clamp(16px,3.2vh,34px);max-width:min(560px,92vw);width:fit-content;pointer-events:none}
+#kopf::before,#anker::before{content:"";position:absolute;inset:-40px -70px -50px -80px;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0));z-index:-1;pointer-events:none}
+/* Aus der Nähe und im Ereignis liegt heller Himmel hinter den Texten: dort wird die Abschattung kräftiger, damit kein Stern durch eine Zeile scheint */
+body.tief #kopf::before,body.tief #anker::before{inset:-34px -90px -40px -90px;background:radial-gradient(closest-side,rgba(0,0,0,.93),rgba(0,0,0,.84) 58%,rgba(0,0,0,0))}
+#marke{font-size:13px;color:var(--matt);letter-spacing:.01em;display:flex;align-items:center}#marke b{color:var(--hell);margin-right:14px;text-transform:uppercase;letter-spacing:.24em;font-size:12px;font-weight:600}#marke svg{width:22px;height:22px;margin-right:9px;flex:none}
+/* Die große Zahl: dünne Grotesk des Systems, wie im Entwurf F */
+#zahl{font-weight:200;font-size:clamp(92px,11.2vw,172px);line-height:.94;letter-spacing:-.035em;font-variant-numeric:lining-nums tabular-nums;margin:10px 0 6px -.045em;transition:font-size .5s cubic-bezier(.2,.7,.2,1)}
+body.diagramm #zahl{font-size:clamp(56px,5.4vw,84px);transition:none}
+#lese{font-size:14px;line-height:1.42;color:var(--matt);width:min(318px,84vw);margin-top:12px}#lese:empty{display:none}#lese b{color:var(--hell)}
+#lese i.fb,.marke i.fb{display:inline-block;width:12px;height:2px;background:var(--c,#fff);margin-right:7px;vertical-align:middle;position:relative;top:-1px;font-style:normal}
+#rand{position:fixed;left:0;top:0;width:0;height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);visibility:hidden;pointer-events:none}
+#unter{font-size:16px;color:var(--matt)}
+#zurueck{pointer-events:auto;font-size:14px;color:var(--hell);padding:14px 14px 14px 0;margin-top:2px;display:none}
+#zurueck::before{content:"";display:inline-block;width:7px;height:7px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(45deg);margin:0 8px 1px 2px}
+body.tief #zurueck{display:inline-block}
+#blaettern{display:none;pointer-events:auto;vertical-align:middle;white-space:nowrap}body.tief.amrepo #blaettern{display:inline-block}
+#blaettern button{width:44px;height:44px;position:relative;vertical-align:middle}
+#blaettern button::before{content:"";position:absolute;left:17px;top:17px;width:8px;height:8px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(45deg)}
+#blaettern button+button::before{transform:rotate(225deg);left:13px}
+u[class^=st-],b[class^=st-]{text-decoration:none;padding-bottom:3px;background:linear-gradient(currentColor,currentColor) bottom/100% 1.5px no-repeat}
+.st-offen[class]{background-image:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 6px)}
+.st-moeglich[class]{background-image:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 10px)}
+.st-wahrscheinlich[class]{background-image:repeating-linear-gradient(90deg,currentColor 0 14px,transparent 14px 17px)}
+.st-bestaetigt[class]{background-size:100% 3px}
+#jahr{position:fixed;right:3vw;bottom:calc(var(--ringh) + 2vh);font-weight:200;font-size:min(30vw,46vh);line-height:.8;letter-spacing:-.035em;color:rgba(226,234,255,.075);pointer-events:none;font-variant-numeric:lining-nums tabular-nums}
+body.reise #anker{left:50%;transform:translateX(-50%);width:min(720px,88vw);text-align:center;top:auto!important;bottom:calc(var(--ringh) + 64px)}
+body.reise #satz{font-size:28px;text-align:center}body.reise #stufe{text-align:center;font-size:17px}body.reise #anker::before{inset:-30px -60px}
+body.reise #ansichten,body.reise #fuss,body.reise #werk,body.reise #bild{opacity:0;pointer-events:none}
+.zeiten button{display:block;width:100%;color:var(--matt);padding:11px 0 11px 18px;min-height:44px;position:relative}.zeiten button b{display:inline-block;min-width:8.6em;font-weight:400;color:var(--hell)}.zeiten button[aria-current=true] b{font-weight:600}.zeiten button[aria-current=true]::before{content:"";position:absolute;left:0;top:50%;width:8px;height:2px;background:var(--bernstein)}
+#dtafel{left:clamp(12px,3.4vw,52px);top:clamp(52px,7vh,66px);width:330px;max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px)}
+#demo{pointer-events:auto;color:var(--matt);font-size:13px;padding:14px 8px 14px 0;margin:-14px 0;min-height:44px;white-space:nowrap}#demo::after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 0 3px 8px}
+#stoer{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;font-size:18px;z-index:5;max-width:min(520px,86vw)}#stoer[hidden]{display:none}#stoer span{display:block;font-size:14px;color:var(--matt);margin-top:8px}#stoer button{margin-top:14px;padding:12px 0;min-height:44px;border-bottom:1px solid #fff}
+#anker{position:fixed;left:clamp(20px,3.4vw,52px);width:340px;pointer-events:none;transition:opacity .5s}
+#hin{display:block;width:100%;padding:0;pointer-events:none}
+#satz{font-size:21px;line-height:1.28;font-weight:400;color:var(--hell);display:block}
+#stufe{font-size:16px;line-height:1.42;color:var(--matt);margin-top:8px;display:block}#stufe b{color:var(--hell)}
+#tat{pointer-events:auto;margin-top:16px;background:var(--bernstein);color:#191100;font-weight:600;font-size:16px;line-height:1.25;padding:14px 20px;border-radius:2px;min-height:50px;display:none}
+#tat.da{display:inline-block}#tat:focus-visible{outline-color:#fff}
+#tat.fertig{background:none;color:var(--bernstein);padding-left:0;cursor:default}
+#folge{font-size:13px;color:var(--matt);margin-top:9px;min-height:18px}
+body.vorspiel #anker,body.vorspiel #namen,body.vorspiel #ansichten,body.vorspiel #fuss,body.vorspiel #werk,body.vorspiel #unter,body.vorspiel #spiel{opacity:0}
+#anker,#namen,#ansichten,#fuss,#werk,#unter,#uhr,#spiel{transition:opacity .7s}
+/* Die Leiste der Ansichten: eine Zeile, nie ein Umbruch. Reicht der Platz nicht, wischt man sie waagerecht; wo sie weitergeht, läuft sie aus und der nächste Eintrag ist angeschnitten. */
+#ansichten{position:fixed;right:calc(clamp(16px,3vw,44px) + var(--ur));top:clamp(10px,2.6vh,26px);display:flex;gap:2px;max-width:calc(100vw - 400px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;--ml:#000;--mr:#000;-webkit-mask-image:linear-gradient(90deg,var(--ml),#000 30px,#000 calc(100% - 44px),var(--mr));mask-image:linear-gradient(90deg,var(--ml),#000 30px,#000 calc(100% - 44px),var(--mr))}
+#ansichten::-webkit-scrollbar{display:none}#ansichten.mehr-l{--ml:transparent}#ansichten.mehr-r{--mr:transparent}
+#ansichten button{flex:none;white-space:nowrap}#ansichten button[aria-disabled=true]{color:var(--leise)}
+#ansichten button,#werk button{font-size:14px;color:var(--matt);padding:13px 10px;min-height:44px;min-width:44px}
+#ansichten button,#werk button,#demo,#zurueck,#unter,#lese,#marke b{text-shadow:0 0 5px #000,0 0 12px #000,0 0 22px #000}
+#ansichten button[aria-current=true]{color:var(--hell);font-weight:600}
+#ansichten button[aria-current=true]::after{content:"";display:block;height:1px;background:#fff;margin-top:5px}
+#fuss{position:fixed;left:clamp(20px,3.4vw,52px);bottom:52px;max-width:330px;font-size:13px;color:var(--leise);line-height:1.5}
+#legende i{display:inline-block;width:54px;height:3px;vertical-align:middle;margin:0 6px;background:linear-gradient(90deg,#9cc4ff,#fffaf2 22%,#ffd675 48%,#ff8a33 74%,#f0401c)}
+#qknopf{display:block;font-size:13px;color:var(--matt);padding:12px 0 12px;min-height:44px;white-space:nowrap}
+#qknopf b{color:var(--hell)}
+#qknopf::after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(-45deg);margin-left:8px}
+.tafel{position:fixed;background:#0b0c0f;border-top:1px solid rgba(255,255,255,.5);padding:18px 22px 20px;max-height:calc(100vh - var(--ringh) - 28px);max-height:calc(100dvh - var(--ringh) - 28px);overflow-y:auto;overscroll-behavior:contain;font-size:14px;line-height:1.6;color:var(--matt);z-index:4;max-width:min(520px,calc(100vw - 24px));-webkit-user-select:text;user-select:text}
+.tafel[hidden]{display:none}.tafel b{color:var(--hell)}.tafel h2{font-size:14px;font-weight:600;color:var(--hell);margin:0 0 8px}
+.tafel h2:not(:first-child){margin-top:14px}
+.tafel p{margin:0 0 6px}.finger{display:none}@media (pointer:coarse){.tafel .maus{display:none}.tafel .finger{display:block}}.tafel .zu{position:sticky;top:-18px;float:right;margin:-16px -16px 0 10px;padding:12px;min-width:44px;min-height:44px;color:var(--hell);font-size:14px;background:#0b0c0f;z-index:1}
+#qtafel{left:clamp(12px,3.4vw,52px);bottom:calc(var(--ringh) + 12px)}
+#qtafel p{padding-left:12px;border-left:2px solid #fff}
+#qtafel p[data-z=verzug]{border-left-color:rgba(255,255,255,.4)}#qtafel p[data-z=gestoert],#qtafel p[data-z=nie]{border-left-style:dashed}
+#tasten{right:clamp(12px,3vw,44px);bottom:calc(var(--ringh) + 12px)}
+#werk{position:fixed;right:clamp(10px,2.4vw,36px);bottom:10px;display:flex}
+#uhrzeile{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ringh) - 36px);display:flex;align-items:center;gap:6px;pointer-events:none;white-space:nowrap}
+#uhr{font-size:16px;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #000,0 0 14px #000;text-align:center}
+#uhr span{color:var(--matt);font-size:13px;margin-left:8px}
+#spiel{pointer-events:auto;font-size:13px;color:var(--matt);padding:12px 10px;min-height:44px;text-shadow:0 0 6px #000,0 0 14px #000}
+#spiel::before{content:"";display:inline-block;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-right:8px}
+#spiel.laeuft::before{border:0;width:3px;height:10px;box-shadow:5px 0 0 #fff;background:#fff;margin-right:13px}
+#bild{pointer-events:auto;font-size:13px;color:var(--matt);padding:12px 10px;min-height:44px;text-shadow:0 0 6px #000,0 0 14px #000}
+#bild::before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid #fff;border-radius:50%;box-shadow:inset 0 0 0 2px #000,inset 0 0 0 6px #fff;margin-right:8px;vertical-align:-1px}
+#ring{position:fixed;left:0;bottom:0;width:100%;height:var(--ringh);pointer-events:none}
+#tabelle{position:fixed;inset:0;background:#000;overflow:auto;padding:clamp(20px,6vw,90px);z-index:6;-webkit-user-select:text;user-select:text}
+#tabelle[hidden],#diag[hidden]{display:none}
+#tabelle table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:14px;min-width:min(520px,100%)}
+#tabelle caption{text-align:left;font-size:21px;padding-bottom:12px}
+#tabelle th,#tabelle td{text-align:left;padding:9px 22px 9px 0;border-bottom:1px solid rgba(255,255,255,.18);font-weight:400;font-size:16px}
+#tabelle th{color:var(--matt);font-size:14px}#tabelle td.z,#tabelle th.z{text-align:right}
+#tabelle button{font-size:14px;padding:14px 0;min-height:44px;border-bottom:1px solid #fff}
+#diag{position:fixed;right:12px;top:64px;font:12px ui-monospace,Menlo,monospace;color:var(--matt);white-space:pre;text-align:right;pointer-events:none}
+#platte{display:none}
+body.aufnahme #anker,body.aufnahme #namen,body.aufnahme #ansichten,body.aufnahme #fuss,body.aufnahme #werk,body.aufnahme #ring,body.aufnahme #uhrzeile,body.aufnahme #marken,body.aufnahme #zurueck,body.aufnahme #blaettern,body.aufnahme #jahr,body.aufnahme #zeichnung{display:none!important}
+body.aufnahme #platte{display:flex;gap:6px;position:fixed;left:clamp(20px,3.4vw,52px);bottom:18px;font-size:14px;color:var(--matt);align-items:center}
+body.aufnahme #platte button{color:var(--hell);padding:14px 0;margin-right:22px;min-height:44px;border-bottom:1px solid rgba(255,255,255,.5)}body.aufnahme #platte #png{border-bottom:2px solid var(--bernstein)}
+body.diagramm #legende{display:none}
+body.ohnelegende #legende{visibility:hidden}body.ohnefolge #folge{visibility:hidden}
+/* Schmale Fenster: Die Legende bleibt links von der Uhr */
+@media (max-width:1240px){#legende{max-width:calc(50vw - 316px)}}@media (max-width:1000px){#legende{display:none}}
+/* Handy hochkant: Himmel als Bühne, Satz und Knopf im Daumenbereich, Quellen und Zeit am Ring */
+@media (max-width:700px),(max-width:900px) and (orientation:portrait){
+ /* Der Raum gehört den Bildern: Das Rad sitzt über dem unteren Randabstand, direkt darüber steht eine Zeile mit Uhr, Zeitreise, Aufnahme und Quellen,
+    darüber die Leiste. Keine Luft dazwischen. Diese drei Teile stehen in jeder Ansicht an derselben Stelle. */
+ :root{--rh:126px}
+ #kopf{left:18px;top:max(12px,env(safe-area-inset-top))}
+ #zahl{font-size:72px;margin-top:2px}body.diagramm #zahl{font-size:46px}
+ #unter{font-size:14px;max-width:80vw}
+ /* In den Ansichten steht die Zeile neben der Zahl, darunter zwei Zeilen Erklärung. Der Kopf ist so in jeder Ansicht gleich hoch. */
+ body.diagramm #kopf{display:grid;grid-template-columns:auto 1fr;column-gap:10px;width:calc(100vw - 36px);max-width:none}
+ body.diagramm #marke{grid-column:1/-1}body.diagramm #zahl{margin:0 0 2px -.03em}
+ body.diagramm #unter{align-self:end;padding-bottom:9px;max-width:none;font-size:13.5px;line-height:1.3}
+ body.diagramm #lese{grid-column:1/-1;width:auto;margin-top:4px;font-size:13.5px;line-height:1.4;min-height:2.8em}
+ #anker{left:18px;right:18px;width:auto;top:auto!important;bottom:calc(var(--ringh) + 84px)}
+ #satz{font-size:18px;line-height:1.25}#stufe{font-size:14.5px;margin-top:4px}
+ #tat{margin-top:10px;width:100%;text-align:center}
+ #folge{display:none}
+ #ansichten{right:auto;left:0;top:auto;bottom:calc(var(--ringh) + 34px);width:100%;max-width:none;justify-content:space-between;padding:0 8px;gap:0}
+ #ansichten button{padding:12px 7px;font-size:13.5px;min-width:44px;text-align:center}
+ .marke{font-size:13px}.marke.summe{font-size:10.5px}.marke.titel{font-size:14px}
+ #bild{font-size:0;padding:12px 14px;min-width:44px}#bild::before{margin-right:0}
+ #jahr{right:auto;left:14px;bottom:auto;top:150px;font-size:44vw}
+ body.reise #satz{font-size:20px}body.reise #stufe{font-size:15px}body.reise #anker{bottom:calc(var(--ringh) + 84px)}
+ #blaettern{position:absolute;top:112px;left:150px}
+ #fuss{left:auto;right:0;bottom:calc(var(--ringh) - 8px);max-width:46vw;text-align:right}
+ #legende{display:none}#qknopf{display:block;padding:14px 10px 12px 6px;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+ #qtafel,#tasten{left:12px;right:12px;bottom:calc(var(--ringh) + 40px)}
+ #uhrzeile{bottom:calc(var(--ringh) - 8px);height:44px}#spiel{font-size:0;padding:12px 10px 12px 16px;min-width:44px}#spiel::before{margin-right:0}#spiel.laeuft::before{margin-right:5px}
+ #werk{right:6px;bottom:auto;top:max(2px,calc(env(safe-area-inset-top) - 10px))}
+ #werk button{padding:13px 9px}
+ .marke .arg{display:none}.marke.breit{width:calc(100vw - 60px)}
+ body.diagramm #anker{display:none}
+ /* Im Ereignis gehört der Schirm dem Tagesbogen: Leiste und Quellenzeile treten zurück, »Ganzer Himmel« führt hinaus */
+ body.nah #ansichten{display:none}body.nah #anker{bottom:calc(var(--ringh) + 40px)}body.nah #zahl{font-size:56px}body.nah #tat{margin-top:8px}body.nah #zurueck,body.nah #blaettern{top:96px}
+ #marke span,#demo span{display:none}
+ #zurueck{position:absolute;top:112px;left:0}
+ #uhrzeile{left:0;right:var(--qb,120px);transform:none;justify-content:flex-start;padding:0 0 0 18px;gap:0}#uhr{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;text-align:left;line-height:1.15;margin-right:4px}
+ #uhr span{display:block;margin:1px 0 0;font-size:11.5px}
+ #dtafel{left:12px;right:12px;width:auto;top:max(50px,calc(env(safe-area-inset-top) + 44px))}
+ #tasten,#qtafel{max-height:calc(100vh - var(--ringh) - 52px - env(safe-area-inset-top));max-height:calc(100dvh - var(--ringh) - 52px - env(safe-area-inset-top))}
+ /* Abschattung hinter Satz und Knopf: Sie läuft oben und unten in vielen Stufen aus. Eine gerade Kante über dem Ring gibt es so nicht, auch nicht beim Hineinfahren. */
+ #anker::before,body.tief #anker::before{inset:-80px -18px -120px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.06) 14px,rgba(0,0,0,.2) 32px,rgba(0,0,0,.42) 52px,rgba(0,0,0,.64) 72px,rgba(0,0,0,.8) 96px,rgba(0,0,0,.8) calc(100% - 110px),rgba(0,0,0,.62) calc(100% - 82px),rgba(0,0,0,.38) calc(100% - 54px),rgba(0,0,0,.16) calc(100% - 28px),rgba(0,0,0,.04) calc(100% - 10px),rgba(0,0,0,0))}
+ body.tief #kopf::before{inset:-30px -18px -26px -18px}
+ #tabelle{padding:18px 14px}#tabelle th,#tabelle td{padding:8px 10px 8px 0;font-size:14px}#tabelle th{font-size:12.5px}#tabelle table{min-width:0;width:100%}
+ #platte{flex-wrap:wrap}
+}
+@media (max-width:400px){#marke b{letter-spacing:.15em;margin-right:9px}#marke svg{margin-right:7px}#werk button{padding:13px 7px}#demo{padding-right:4px}}
+@media (max-width:380px){#marke b{letter-spacing:.09em;margin-right:7px}#ansichten{padding:0 3px}#ansichten button{font-size:12.5px;padding:12px 4px}}
+/* Kleine Telefone: alles eine Stufe knapper, im Ereignis spricht die Zahl statt des Satzes */
+@media (max-width:350px),(max-width:700px) and (max-height:700px){
+ :root{--rh:124px}
+ #zahl{font-size:54px}#unter{font-size:13px}#marke b{display:none}
+ #satz{font-size:16px}#stufe{font-size:13.5px}#tat{font-size:15px;padding:10px 12px;min-height:44px}
+ body.nah #satz,body.nah #ansichten{display:none}
+ #ansichten button{font-size:13px}
+ #zurueck,#blaettern{top:92px}
+}
+/* Handy quer und flache Fenster: oben eine Zeile (Zeichen, Demodaten, Leiste, Tabelle, Hilfe), links Zahl und Satz, rechts das Bild,
+   unten das flache Rad mit Uhr (links) und Quellen (rechts) direkt darüber. Nichts liegt auf der Figur. */
+@media (max-height:480px) and (min-width:701px){
+ :root{--rh:86px}
+ #kopf{top:max(4px,env(safe-area-inset-top));left:calc(14px + var(--ul));max-width:230px}
+ #marke b,#marke span,#demo span{display:none}#marke{min-height:44px}
+ #zahl{font-size:52px;margin:0 0 2px -.04em}body.diagramm #zahl{font-size:40px}
+ #unter{font-size:13.5px;line-height:1.3;max-width:210px}
+ body.diagramm #lese{display:none}
+ #anker{width:292px;left:calc(14px + var(--ul))}#satz{font-size:15px;line-height:1.25}#stufe{font-size:13px;margin-top:3px;line-height:1.35}
+ #tat{margin-top:6px;padding:9px 14px;min-height:44px;font-size:14.5px}
+ #folge,#legende{display:none}#bild{font-size:0;min-width:44px;padding:12px 14px}#bild::before{margin-right:0}
+ #ansichten{top:max(0px,env(safe-area-inset-top));right:calc(118px + var(--ur));max-width:calc(100vw - 118px - 256px - var(--ul) - var(--ur))}
+ #ansichten button,#werk button{padding:12px 8px;font-size:13.5px}
+ #werk{bottom:auto!important;top:max(0px,env(safe-area-inset-top));right:calc(8px + var(--ur))}
+ #fuss{left:auto;right:calc(8px + var(--ur));bottom:calc(var(--ringh) - 8px)!important;text-align:right;max-width:40vw}#qknopf{padding:13px 6px 11px;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+ #uhrzeile{left:calc(14px + var(--ul));right:auto;transform:none;bottom:calc(var(--ringh) - 8px);height:44px;gap:0}#uhr{font-size:14.5px;text-align:left;line-height:1.15;margin-right:4px}#uhr span{display:block;margin:1px 0 0;font-size:11.5px}
+ #spiel{font-size:0;padding:12px 8px 12px 14px;min-width:44px}#spiel::before{margin-right:0}#spiel.laeuft::before{margin-right:5px}
+ #zurueck{position:absolute;left:116px;top:0;white-space:nowrap;margin:0;padding:13px 8px}#blaettern{display:none!important}
+ #erw-weiter{min-height:40px;padding:9px 0;font-size:13.5px}
+ #qtafel{left:auto;right:12px;bottom:calc(var(--ringh) + 40px)}#tasten{bottom:calc(var(--ringh) + 40px)}
+ #dtafel{left:12px;top:46px}
+ body.diagramm #anker{display:none}
+ /* sehr flach (Safari quer mit Leisten): Der Satz weicht, Stufe und Knopf bleiben */
+ body.nah #satz{display:none}
+}
+/* Sehr flach (Safari quer mit Leisten, rund 290 px hoch): Satz, Stufe und Knopf stehen als zweite Spalte neben der Zahl, damit nichts auf Uhr oder Rad liegt */
+@media (max-height:350px) and (min-width:701px){#zahl{font-size:44px}body.diagramm #zahl{font-size:34px}#anker{left:calc(236px + var(--ul))!important;top:46px!important;width:270px}#satz{display:block;font-size:14px}body.nah #satz{display:none}#stufe{font-size:12.5px;margin-top:2px}#tat{margin-top:5px;padding:6px 12px;font-size:14px}#erw-weiter{display:none!important}#unter{max-width:200px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Berührung: Die Seite selbst wird nie verschoben oder vergrößert. Wischen dürfen nur die Listen (senkrecht) und die Leiste (waagerecht), vergrößern nur die Tabelle. */
+html,body,body *{touch-action:none}.erw-lauf,.erw-lauf *,.tafel,.tafel *{touch-action:pan-y}#ansichten,#ansichten *{touch-action:pan-x}#tabelle,#tabelle *{touch-action:auto}
+#stoertext{display:inline;font-size:inherit;color:inherit;margin:0}
+.ohne{position:fixed;left:0;right:0;top:40%;text-align:center;color:var(--matt)}
+.rn{display:inline-block;max-width:min(52vw,26em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.name b{display:inline-block;max-width:min(46vw,22em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.tfuss{color:var(--matt);font-size:14px;margin-top:14px;max-width:560px}
+#tabelle small{color:var(--matt);font-size:12px;margin-left:6px;white-space:nowrap}
+#sprache{color:var(--hell);padding:11px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.tafel p[data-h] b{font-weight:600}.tafel p[data-h=critical] b,.tafel p[data-h=warning] b{color:var(--hell)}.tafel a{color:inherit;text-underline-offset:3px}
