@@ -136,7 +136,7 @@ flowchart LR
   S --> A[ChatGPT, Claude]
 ```
 
-One process, about 1,800 lines of Python and 900 of JavaScript. More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+One process, about 3,000 lines of Python and 1,100 of JavaScript. More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How It Compares
 

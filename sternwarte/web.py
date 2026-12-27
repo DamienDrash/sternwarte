@@ -3,8 +3,10 @@
 import base64
 import binascii
 import html
+import ipaddress
 import json
 import logging
+import re
 import time
 from functools import cached_property
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +28,7 @@ TYPES = {
     ".png": "image/png",
 }
 MAX_BODY = 256 * 1024
+HOST = re.compile(r"(\[[0-9a-f:.]{2,45}\]|[a-z0-9._-]{1,253})(:[0-9]{1,5})?")
 PAGE_CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -83,13 +86,52 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(int(length))
 
 
+def host_name(header: str) -> str | None:
+    """The name in a Host header, without port; None if it is none."""
+    found = HOST.fullmatch(header.strip().lower())
+    return found[1].strip("[]").rstrip(".") if found else None
+
+
+def is_ip(name: str) -> bool:
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
 class DashboardHandler(Handler):
     config: Config
+    refused_hosts: set[str]  # one for each server, so that the log names a host only once
+
+    def known_host(self) -> bool:
+        """The dashboard has no login of its own, so it answers only under localhost, IP addresses and the names its
+        owner has entered."""
+        given = self.headers.get_all("Host") or []
+        name = host_name(given[0]) if len(given) == 1 else None
+        if name and (name == "localhost" or name in self.config.allowed_hosts or is_ip(name)):
+            return True
+        shown = name or "(no valid name)"
+        if shown not in self.refused_hosts and len(self.refused_hosts) < 50:
+            self.refused_hosts.add(shown)
+            log.warning("dashboard refused the host name %s: not in STERNWARTE_ALLOWED_HOSTS", shown)
+        self.reply(
+            403,
+            f"Sternwarte does not answer under this host name: {shown}\n\n"
+            "If this is your Sternwarte, add the name to the setting STERNWARTE_ALLOWED_HOSTS and start it again\n"
+            "(with Docker: docker compose up -d):\n\n"
+            f"STERNWARTE_ALLOWED_HOSTS={name or 'sternwarte.example.org'}\n\n"
+            "Several names are separated by commas. See docs/DEPLOYMENT.md, section 3.\n",
+            "text/plain; charset=utf-8",
+        )
+        return False
 
     def do_GET(self) -> None:
         path = self.url.path
         if path == "/healthz":
             return self.reply(200, {"ok": True})
+        if not self.known_host():
+            return None
         allowed = self.config.allowed_logins
         # `tailscale serve` sets this header itself and strips one sent by a client.
         if allowed and self.headers.get("Tailscale-User-Login", "").lower() not in allowed:
@@ -221,7 +263,7 @@ class McpHandler(Handler):
 
 
 def make_server(address: tuple[str, int], handler: type[Handler], **attributes) -> ThreadingHTTPServer:
-    bound = type(handler.__name__, (handler,), attributes)
+    bound = type(handler.__name__, (handler,), {"refused_hosts": set()} | attributes)
     server = ThreadingHTTPServer(address, bound)
     server.daemon_threads = True
     return server

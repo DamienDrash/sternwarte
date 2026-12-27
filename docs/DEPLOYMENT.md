@@ -34,6 +34,17 @@ tailscale serve --bg --https=8000 http://127.0.0.1:8151
 
 Use any port that is free and that your tailnet policy allows; a port the policy blocks looks like a timeout.
 
+The dashboard answers only under names it knows. Put the name from the address you open into `.env`, without `https://`
+and without the port, and run `docker compose up -d`:
+
+```bash
+STERNWARTE_ALLOWED_HOSTS=server.your-tailnet.ts.net
+```
+
+`tailscale serve status` shows the name. If you also use the short name `server` or a domain of your own, add it after a
+comma. `localhost` and IP addresses need no entry. Under any other name the page answers 403 and says what to enter; the log
+names the host as well. The MCP endpoint is not concerned.
+
 If other people share your tailnet, set `STERNWARTE_ALLOWED_LOGINS`.
 
 ## 4. MCP Endpoint, Public
@@ -77,6 +88,10 @@ docker compose up -d
 `data/oauth.db` is not part of these copies. Without it, ChatGPT and Claude have to be connected again.
 
 ## Update
+
+**From a version without `STERNWARTE_ALLOWED_HOSTS`:** enter the name of the dashboard as described in
+[section 3](#3-dashboard-in-the-private-network) before the update. Until then the dashboard answers 403 with this advice, while
+collection, health check and MCP endpoint go on.
 
 ```bash
 cd /opt/sternwarte && git pull && cd deploy && docker compose up -d --build

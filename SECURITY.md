@@ -7,6 +7,7 @@ public issue. You get an answer within 7 days. Only the newest version is suppor
 | Threat | Protection |
 |---|---|
 | Stolen GitHub token | needs read permissions only; read from a file, never logged, never sent anywhere but `api.github.com`, not even after a redirect |
+| Another website reads the dashboard through the browser | the dashboard answers only under `localhost`, IP addresses and the names in `STERNWARTE_ALLOWED_HOSTS` |
 | Dashboard becomes public | own port, bound to the host in the example setup; the public handler has no dashboard routes |
 | Stranger connects to the MCP endpoint | OAuth with PKCE and a passphrase; redirects only to ChatGPT and Claude; attempts limited |
 | Stolen database | codes, tokens and client secrets are stored as digests |

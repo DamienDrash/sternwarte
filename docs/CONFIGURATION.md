@@ -17,6 +17,7 @@ All settings are environment variables.
 | `STERNWARTE_BIND` | `127.0.0.1` | address of both ports |
 | `STERNWARTE_PORT` | `8080` | dashboard |
 | `STERNWARTE_ALLOWED_LOGINS` | empty | Tailscale logins that may open the dashboard; empty means everybody who reaches the port |
+| `STERNWARTE_ALLOWED_HOSTS` | empty | host names under which the dashboard answers, separated by commas, e.g. `server.your-tailnet.ts.net`; `localhost` and IP addresses always work. Does not concern the MCP port |
 | `STERNWARTE_MCP_PORT` | `8081` | MCP and OAuth |
 | `STERNWARTE_PUBLIC_URL` | empty | public address of the MCP server without `/mcp`, e.g. `https://example.org/sternwarte` |
 | `STERNWARTE_PASSPHRASE_HASH` | empty | output of `sternwarte hash`; without it and the public address the MCP port stays closed |
