@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from .config import Config
+from .instrument import payload
 from .mcp import handle
 from .metrics import Metrics
 from .oauth import OAuth, OAuthError
@@ -139,6 +140,9 @@ class DashboardHandler(Handler):
         if path == "/api/dashboard.json":
             with Store(self.config.db_path) as store:
                 return self.reply(200, Metrics(store).dashboard())
+        if path == "/api/instrument.json":
+            with Store(self.config.db_path) as store:
+                return self.reply(200, payload(Metrics(store)))
         name = "index.html" if path == "/" else path.lstrip("/")
         file = STATIC / name
         if "/" in name or file.suffix not in TYPES or not file.is_file():

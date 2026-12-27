@@ -28,6 +28,15 @@ def who(star: dict) -> str | None:
     return None if star["login"].startswith("?") else star["login"]
 
 
+def precision(star: dict) -> str:
+    """How well the moment of a star is known. `exact`: GitHub named it. `seen`: a collection found the star on the
+    day it was given, so it was given at some time before `starred_at`. `day`: only the day (Pacific time) is known;
+    the collector then stores noon of that day."""
+    if not star["login"].startswith("?"):
+        return "exact"
+    return "day" if star["starred_at"][11:19] == "20:00:00" else "seen"
+
+
 def _known_sum(values: list[int | None]) -> int | None:
     """A sum is unknown while one of its parts is: without it the rest would pass for the whole."""
     return None if any(v is None for v in values) else sum(values)
@@ -70,6 +79,8 @@ class Metrics:
         ]
         self.pypi = [p for p in store.rows("select * from pypi order by day") if p["repo"] in self.names]
         self._impact: list[dict] | None = None
+        self._days: dict[str, tuple[dict, dict]] = {}
+        self._lists: dict[tuple[str, str | None], list[dict]] = {}
         # Windows end at the newest complete day GitHub has reported for any repository.
         yesterday = _day(self.today - timedelta(days=1))
         known = [t["day"] for t in self.traffic if t["day"] <= yesterday]
@@ -203,37 +214,66 @@ class Metrics:
             "last_release": max((r["published_at"] for r in releases if r["published_at"]), default=None),
         }
 
+    def source_lists(self, kind: str, until: str | None = None) -> list[dict]:
+        """The newest 14-day list of each repository with the day it was fetched, or the newest one fetched on or
+        before the day `until`."""
+        if (kind, until) not in self._lists:
+            rows = self.store.rows(
+                "select s.* from sources s join (select repo, kind, max(day) as day from sources where day<=? "
+                "group by repo, kind) m on s.repo=m.repo and s.kind=m.kind and s.day=m.day where s.kind=? "
+                "order by s.count desc",
+                until or "9999",
+                kind,
+            )
+            self._lists[kind, until] = [
+                {"repo": r["repo"], "name": clean(r["name"], 80), "count": r["count"], "uniques": r["uniques"],
+                 "day": r["day"]}
+                for r in rows
+                if r["repo"] in self.names
+            ]  # fmt: skip
+        return self._lists[kind, until]
+
     def sources(self, kind: str) -> list[dict]:
         """The newest 14-day list of each repository."""
-        rows = self.store.rows(
-            "select s.* from sources s join (select repo, kind, max(day) as day from sources group by repo, kind) m "
-            "on s.repo=m.repo and s.kind=m.kind and s.day=m.day where s.kind=? order by s.count desc",
-            kind,
-        )
-        return [
-            {"repo": r["repo"], "name": clean(r["name"], 80), "count": r["count"], "uniques": r["uniques"]}
-            for r in rows
-            if r["repo"] in self.names
-        ]
+        return [{k: v for k, v in r.items() if k != "day"} for r in self.source_lists(kind)]
 
     # ---- publications --------------------------------------------------------------------------------
+
+    def events(self) -> dict[str, list[tuple[str, str]]]:
+        """What else happened to a repository: releases and publications, each with the moment it became known."""
+        events: dict[str, list[tuple[str, str]]] = {}
+        for r in self.store.rows("select repo, tag, published_at from releases where published_at is not null"):
+            events.setdefault(r["repo"], []).append((r["published_at"], r["tag"]))
+        for p in self.publications:
+            if p["published_at"]:
+                events.setdefault(p["repo"], []).append((p["published_at"], p["url"]))
+        return events
 
     def impact(self) -> list[dict]:
         """Each publication with the week before and after it. A coincidence in time, not a proof of a cause."""
         if self._impact is None:
-            events: dict[str, list[tuple[date, str]]] = {}
-            for r in self.store.rows("select repo, tag, published_at from releases where published_at is not null"):
-                events.setdefault(r["repo"], []).append((date.fromisoformat(r["published_at"][:10]), r["tag"]))
-            for p in self.publications:
-                if p["published_at"]:
-                    at = date.fromisoformat(p["published_at"][:10])
-                    events.setdefault(p["repo"], []).append((at, p["url"]))
+            events = self.events()
             self._impact = [self._measure(p, events.get(p["repo"], [])) for p in self.publications]
         return self._impact
 
-    def _measure(self, p: dict, events: list[tuple[date, str]]) -> dict:
+    def per_day(self, repo: str) -> tuple[dict[str, int], dict[str, int]]:
+        """Visitors and stars given of a repository, by day."""
+        if repo not in self._days:
+            views = {t["day"]: t["uniques"] for t in self.traffic if t["repo"] == repo and t["kind"] == "views"}
+            given: dict[str, int] = {}
+            for s in self.stars:
+                if s["repo"] == repo and s["removed_at"] is None:
+                    given[s["starred_at"][:10]] = given.get(s["starred_at"][:10], 0) + 1
+            self._days[repo] = (views, given)
+        return self._days[repo]
+
+    def _measure(self, p: dict, events: list[tuple[str, str]], on: date | None = None) -> dict:
+        """The effect of a publication as it is known now, or as it was known on the day `on`: with the days complete
+        before it and the other events published until then. This is the only place that judges an effect."""
         repo = next(r for r in self.repos if r["name"] == p["repo"])
-        sent = [s["uniques"] for s in self.sources("referrer") if p["site"] and s["repo"] == p["repo"]
+        end = self.end if on is None else min(self.end, on - timedelta(days=1))
+        lists = self.source_lists("referrer", None if on is None else _day(on))
+        sent = [s["uniques"] for s in lists if p["site"] and s["repo"] == p["repo"]
                 and s["name"].lower().removeprefix("www.") == p["site"]]  # fmt: skip
         out = {k: p[k] for k in ("repo", "url", "source", "published_at", "dated", "reach", "comments")}
         out |= {"title": clean(p["title"], 100), "visitors_sent_14d": max(sent, default=None), "verdict": "undated",
@@ -241,24 +281,23 @@ class Metrics:
         if not p["published_at"]:
             return out
         day = date.fromisoformat(p["published_at"][:10])
-        out["also"] = sum(-3 <= (at - day).days <= 6 for at, what in events if what != p["url"])
-        views = {t["day"]: t["uniques"] for t in self.traffic if t["repo"] == p["repo"] and t["kind"] == "views"}
-        given: dict[str, int] = {}
-        for s in self.stars:
-            if s["repo"] == p["repo"] and s["removed_at"] is None:
-                given[s["starred_at"][:10]] = given.get(s["starred_at"][:10], 0) + 1
+        known = [at for at, what in events if what != p["url"] and (on is None or at[:10] <= _day(on))]
+        out["also"] = sum(-3 <= (date.fromisoformat(at[:10]) - day).days <= 6 for at in known)
+        views, given = self.per_day(p["repo"])
         born = date.fromisoformat(repo["created_at"][:10])
 
         def series(known) -> list[int | None]:
             days = [day + timedelta(days=i) for i in range(-7, 8)]
-            return [known(d) if born <= d <= self.end else None for d in days]
+            return [known(d) if born <= d <= end else None for d in days]
 
         visitors, stars = series(lambda d: views.get(_day(d))), series(lambda d: given.get(_day(d), 0))
         out["visitors"], out["stars"] = _compare(visitors, 3.0, 10), _compare(stars, 2.0, 3)
         enough = any(v is not None for v in visitors)
         out["curve"] = {"of": "visitors" if enough else "stars", "values": visitors if enough else stars}
+        if on is not None:
+            out["series"] = {"visitors": visitors, "stars": stars}
         measured = [m for m in (out["visitors"], out["stars"]) if m]
-        if (self.end - day).days < 2:
+        if (end - day).days < 2:
             out["verdict"] = "early"
         elif not measured:
             out["verdict"] = "no_baseline"
@@ -267,6 +306,27 @@ class Metrics:
         else:
             out["verdict"] = "none"
         return out
+
+    def impact_history(self, p: dict, events: list[tuple[str, str]]) -> list[dict]:
+        """How the verdict on a publication grew: one entry for each day on which what was known changed, from the
+        day Sternwarte found it. The last entry is the verdict of today."""
+        judged = ("verdict", "visitors", "stars", "also", "visitors_sent_14d", "curve", "series")
+        found = (p.get("found_at") or p["published_at"] or "")[:10]
+        first = max(found, (p["published_at"] or "")[:10]) or _day(self.today)
+        start = min(date.fromisoformat(first), self.today)
+        # After nine days the week after is complete; later only another event or a new list of referrers changes it.
+        days = [start + timedelta(days=i) for i in range(10) if start + timedelta(days=i) < self.today]
+        later = {at[:10] for at, what in events if what != p["url"]} | {
+            s["day"] for s in self.store.rows("select distinct day from sources where repo=?", p["repo"])
+        }
+        days += [date.fromisoformat(d) for d in sorted(later) if days and _day(days[-1]) < d < _day(self.today)]
+        states: list[dict] = []
+        for on in [*days, self.today]:
+            measured = self._measure(p, events, on)
+            state = {k: measured.get(k) for k in judged}
+            if not states or any(states[-1][k] != state[k] for k in judged):
+                states.append({"from": _day(on), **state})
+        return states
 
     # ---- early warnings ------------------------------------------------------------------------------
 
