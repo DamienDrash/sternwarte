@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="instrument.css">
 </head>
 <body class="vorspiel">
+<h1 class="sr">Sternwarte</h1>
 <canvas id="himmel" data-t-aria="seite.himmel"></canvas>
 <svg id="zeichnung" aria-hidden="true"><path id="fuehr"/><path id="klammer"/><g id="kreuz"><circle r="17"/><path d="M-30,0h-12M30,0h12M0,-30v-12M0,30v12"/></g></svg>
 <p id="jahr" aria-hidden="true"></p>
@@ -20,6 +21,7 @@
  <p id="marke"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11.5" fill="none" stroke="#6b717c" stroke-width="3.4"/><circle cx="16" cy="16" r="2.7" fill="#fff3dc"/><path d="M16 1v8" stroke="#ffb326" stroke-width="2.6"/></svg><b>Sternwarte</b><button id="demo" aria-expanded="false" aria-controls="dtafel" hidden></button></p>
  <p id="zahl"></p>
  <p id="unter"></p>
+ <a id="code" hidden></a>
  <p id="lese"></p>
  <button id="zurueck"></button><span id="blaettern"><button data-blatt="-1" data-t-aria="seite.voriges"></button><button data-blatt="1" data-t-aria="seite.naechstes"></button></span>
 </header>

@@ -11,7 +11,7 @@ All settings are environment variables.
 | `GITHUB_TOKEN_FILE` | empty | file with the token, read again before every collection |
 | `GITHUB_TOKEN` | empty | the token itself, if you prefer no file |
 | `STERNWARTE_FEEDS` | empty | RSS or Atom addresses to search for your repositories, separated by commas; `http` or `https`, without a login, and only on public addresses |
-| `X_BEARER_TOKEN_FILE`, `X_BEARER_TOKEN` | empty | token of the paid X API; without it X is not searched |
+| `X_BEARER_TOKEN_FILE`, `X_BEARER_TOKEN` | empty | token of the paid X API; without it X is not searched. Steps and cost: [PUBLICATIONS.md](PUBLICATIONS.md#x) |
 | `STERNWARTE_DATA` | `data` | folder for the database and its backups, seven daily ones and those described in [DEPLOYMENT.md](DEPLOYMENT.md#backup) |
 | `STERNWARTE_INTERVAL_HOURS` | `6` | hours between collections, at least 1 |
 | `STERNWARTE_BIND` | `127.0.0.1` | address of both ports |

@@ -17,6 +17,8 @@ from .store import Store
 
 EVERY_HOURS = 20
 MIN_LIST_STARS = 20  # below that, a GitHub hit is mostly a personal data dump
+X_DAYS = 7  # how far back the search of X reaches, and for how long the reach of a post is measured again
+X_NAME = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
 # Referrers that are a search, an assistant or the project itself, not somebody's publication.
 NOT_A_PUBLICATION = re.compile(
@@ -119,14 +121,14 @@ class Publications:
             return
         old = self.store.rows("select * from publications where repo=? and url=?", repo, url)
         row = {"repo": repo, "url": url, "source": source_of(url), "title": "", "published_at": None,
-               "dated": "unknown", "reach": None, "comments": None, "site": "", "origin": "auto",
+               "dated": "unknown", "reach": None, "comments": None, "site": "", "origin": "auto", "author": None,
                "found_at": old[0]["found_at"] if old else self.stamp} | values  # fmt: skip
         if old and (old[0]["origin"] == "manual" or (old[0]["dated"] == "exact" and row["dated"] != "exact")):
             row |= {k: old[0][k] for k in ("title", "published_at", "dated", "origin")}
         elif old and row["dated"] != "exact":
             row |= {k: old[0][k] for k in ("published_at", "dated")}
         if old:
-            row |= {k: old[0][k] for k in ("reach", "comments") if row[k] is None}
+            row |= {k: old[0][k] for k in ("reach", "comments", "author") if row[k] is None}
         self.store.upsert("publications", ("repo", "url"), [row])
 
     def parts(self, repo: dict) -> list[tuple[str, object]]:
@@ -234,16 +236,17 @@ class Publications:
                 )  # fmt: skip
 
     def x(self, repo: dict) -> None:
-        """The official search of the last seven days. X charges per post, so each run asks only for newer ones."""
+        """The official search of the last seven days. Every run asks for all of them, so that the reach of a post is
+        measured again for as long as X returns it. X charges per post, at most once a day for the same one."""
         name = repo["name"]
-        last = self._last(name, "x")
-        start = max(last or self.now - timedelta(days=7), self.now - timedelta(days=7)) + timedelta(minutes=1)
+        start = self.now - timedelta(days=X_DAYS) + timedelta(minutes=1)
         query = quote(f'url:"github.com/{self.config.owner}/{name}" -is:retweet')
         answer = record(
             json.loads(
                 self.outside.get(
                     f"https://api.x.com/2/tweets/search/recent?query={query}&max_results=100"
-                    f"&tweet.fields=created_at,public_metrics&start_time={start:%Y-%m-%dT%H:%M:%SZ}",
+                    f"&tweet.fields=created_at,public_metrics,author_id&expansions=author_id&user.fields=username"
+                    f"&start_time={start:%Y-%m-%dT%H:%M:%SZ}",
                     self.config.x_token,
                     about=repo,
                 )
@@ -251,11 +254,22 @@ class Publications:
         )
         if "data" not in answer and "meta" not in answer:  # without a hit X sends `meta` alone
             raise UnexpectedAnswer("neither posts nor a count of them")
-        for post in records(answer.get("data", [])):
-            counts = post.get("public_metrics", {})
-            self.add(name, f"https://x.com/i/status/{int(post['id'])}", title=post["text"], dated="exact",
+        users = records(record(answer.get("includes") or {}).get("users") or [])
+        names = {u.get("id"): u["username"] for u in users if X_NAME.match(str(u.get("username") or ""))}
+        rows = self.store.rows("select url from publications where repo=? and source='x'", name)
+        known = {found[1]: r["url"] for r in rows if (found := re.search(r"/status/(\d+)", r["url"]))}
+        posts = records(answer.get("data", []))
+        for post in posts:
+            counts, number, author = post.get("public_metrics", {}), int(post["id"]), names.get(post.get("author_id"))
+            # An account may change its name; the number of the post stays, and with it the row.
+            url = known.get(str(number), f"https://x.com/{author or 'i'}/status/{number}")
+            self.add(name, url, title=post["text"], dated="exact", author=author,
                      published_at=post["created_at"][:19] + "Z", reach=counts.get("impression_count"),
                      comments=counts.get("reply_count"), site="t.co")  # fmt: skip
+        if posts:  # the posts themselves take the place of "somebody on X sent visitors"
+            self.store.run(
+                "delete from publications where repo=? and source='x' and origin='auto' and dated<>'exact'", name
+            )
 
     def feed(self, name: str, address: str, repos: list[dict]) -> None:
         """Errors carry the name from `feed_names`, never the address."""

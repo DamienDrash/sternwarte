@@ -12,7 +12,7 @@ repository, can bring entries for them.
 | Hacker News | stories and comments that name the repository or its homepage, through the free [Algolia API](https://hn.algolia.com/api) | exact |
 | Feeds in `STERNWARTE_FEEDS` | entries whose text or links name the repository or its homepage | exact |
 | Referring sites | sites that sent visitors, without search engines, assistants and your own pages | the day the site first appeared; unknown if it was there from the start |
-| X, only with `X_BEARER_TOKEN` | posts of the last seven days with a link to the repository, through the official API, which X charges for | exact |
+| X, only with `X_BEARER_TOKEN` | posts of the last seven days with a link to the repository, with author, through the official API, which X charges for (see [below](#x)) | exact |
 | By hand | anything else | yours |
 
 ```bash
@@ -24,6 +24,20 @@ The address of a post on X contains its time, so it needs no date.
 
 Not searched: Reddit, Bluesky and Lobsters answered automated searches without a login with an error on 2026-12-22. X is
 not read with browser cookies, because that breaks its rules and risks the account. Links from X and Reddit still show up as referring sites.
+
+### X
+
+Without a token Sternwarte only knows from GitHub's referrers that visitors came through X, not from which post.
+
+1. Create an app in the [developer portal of X](https://developer.x.com), buy credits and set a spending limit there.
+2. Save its bearer token as `deploy/secrets/x_token`, readable for user 10001 only.
+3. Add `X_BEARER_TOKEN_FILE=/run/sternwarte/x_token` to `deploy/.env` and run `docker compose up -d`.
+
+Once a day Sternwarte asks for the posts of the last seven days with a link to the repository, at most the newest 100,
+without reposts. So the views and replies of a post are updated for seven days; afterwards the last figures stay.
+[X charged](https://docs.x.com/x-api/getting-started/pricing) $0.005 for each post read in December 2026, and $0.010
+for each user. It does not say whether the author that comes with a post counts as one. A post therefore costs at most about
+$0.11 over its seven days, and nothing is charged for a repository nobody posts about.
 
 ## How the effect is judged
 
@@ -65,16 +79,22 @@ were given. That needs at least 5 stars of that day whose time GitHub named; sta
 and never placed on an hour. Older jumps, and jumps without known times, are marks in the galaxy.
 
 Up to two publications are *candidates* for a jump: dated exactly, about the same repository, published from the day
-before until the last star of the jump. Each gets a stage, from the moment it was known:
+before until the last star of the jump. This holds for every jump, also with a read-only token. Each gets a stage, from
+the moment it was known:
 
 | Stage | Meaning |
 |---|---|
 | open | no candidate is known (yet) |
 | possible | published in time |
-| probable | the first candidate, if more than half of the stars of the day came after it |
+| probable | the first candidate, if more than half of the stars were recorded after it |
 | well supported | its site also sent at least 10 visitors in 14 days and at least a quarter of all the repository had |
 
-The candidate whose site sent more visitors comes first, then the one with the greater reach, then the earlier one.
+Candidates after which more than half of the stars were recorded come first, among them the one whose site sent more
+visitors, then the one with the greater reach, then the earlier one. GitHub's referrers name only the site: all posts on X
+share the visitors of `t.co`.
+
+With a read-only token a star counts from the collection that first saw it, so it may be up to one interval
+(`STERNWARTE_INTERVAL_HOURS`) older. A star of which only the day is known counts as neither before nor after a publication of that day.
 There is no stage "confirmed": only you could say that, and Sternwarte does not store such a statement yet.
 **All of this is nearness in time, never a proof.**
 

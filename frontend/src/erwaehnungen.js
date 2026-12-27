@@ -32,7 +32,8 @@ function quelleVon(m) {
   let host = "", pfad = []; if (m.url) try { const u = new URL(m.url); host = u.hostname.replace(/^www\./, ""); pfad = u.pathname.split("/").filter(Boolean); } catch {}
   const art = t("quelle." + (ARTEN.includes(m.source) ? m.source : "website"));
   if (m.source === "github") return { key: m.url || m.id, name: m.rohName || String(m.rohTitel || "").split("/").pop() || host || art, art };
-  const teil = m.source === "reddit" ? pfad.slice(0, 2).join("/") : m.source === "youtube" || m.source === "x" ? pfad[0] || "" : "";
+  const konto = m.author || (pfad[1] === "status" && pfad[0] !== "i" ? pfad[0] : "");   // of a post on X
+  const teil = m.source === "reddit" ? pfad.slice(0, 2).join("/") : m.source === "x" ? (konto ? "@" + konto : "") : m.source === "youtube" ? pfad[0] || "" : "";
   return { key: m.url ? host + "/" + teil : m.id, name: m.rohName || (m.source === "website" ? host || art : art + (teil ? " · " + teil : "")), art };
 }
 
@@ -458,6 +459,7 @@ export function baueErw(ctx) {
     zurueck() { if (Z.wahl) { const alt = Z.wahl; waehle(null); const z = tafel.contains(document.activeElement) || document.activeElement === document.body ? tafel.querySelector(`[data-id="${alt}"]`) : null; if (z) z.focus({ preventScroll: true }); return true; } if (Z.filter) { Z.filter = false; domSig = ""; male(); return true; } if (Z.urteil) { Z.urteil = null; neu(); return true; } return false; },
     adresse() { const p = []; if (S.ansicht !== "erw") return p; if (Z.wahl) p.push("m=" + Z.wahl); if (Z.urteil) p.push("w=" + Z.urteil); if (Z.sort !== "datum") p.push("o=" + Z.sort); if (Z.modus !== "liste") p.push("l=" + Z.modus); if (Z.gross) p.push("gr=1"); return p; },
     lies(P) { if (P.get("m")) Z.wahl = P.get("m"); if (FOLGE.includes(P.get("w"))) Z.urteil = P.get("w"); if (P.get("o") === "wirkung") Z.sort = "wirkung"; if (P.get("l") === "repos") Z.modus = "repos"; if (P.get("gr")) Z.gross = true; if (P.get("f")) Z.filter = true; },
+    oeffne(id) { Z.wahl = id; Z.urteil = null; Z.modus = "liste"; },
     zustand: () => ({ Z, B, E, einflussJe, treffer }),
   };
   if (ctx.P && ctx.P.get("probe") === "1") window.__erw = api;   // only with the check switch #probe=1

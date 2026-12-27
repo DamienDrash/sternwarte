@@ -621,21 +621,60 @@ def test_referrers_become_publications_but_search_engines_and_own_pages_do_not()
     assert published(store)["news.example.org"]["published_at"] == "2026-12-23T00:00:00Z"
 
 
+def x_answer(*posts, users=(("7", "someone"),)):
+    data = [
+        {"id": str(number), "text": text, "created_at": ago(1), "author_id": "7",
+         "public_metrics": {"impression_count": reach, "reply_count": 2}}
+        for number, text, reach in posts
+    ]  # fmt: skip
+    found = {"data": data, "includes": {"users": [{"id": i, "username": n} for i, n in users]}}
+    return {"https://api.x.com/": json.dumps(found).encode()}
+
+
 def test_posts_on_x_need_a_token_and_carry_their_date():
-    post = {
-        "id": "1870000000000000000",
-        "text": "look",
-        "created_at": ago(1),
-        "public_metrics": {"impression_count": 70},
-    }
-    web = {"https://api.x.com/": json.dumps({"data": [post]}).encode()}
     store = Store(":memory:")
-    collect(store, web=web)
+    collect(store, web=x_answer((1870000000000000000, "look", 70)))
     assert published(store) == {}
-    collect(store, web=web, settings={"x_token": "test"})
-    assert published(store)["look"]["reach"] == 70
+    collect(store, web=x_answer((1870000000000000000, "look", 70)), settings={"x_token": "test"})
+    post = published(store)["look"]
+    assert (post["reach"], post["comments"], post["author"]) == (70, 2, "someone")
+    assert post["url"] == "https://x.com/someone/status/1870000000000000000"
+    assert Metrics(store, NOW).impact()[0]["author"] == "someone"
     assert date_from_url("https://x.com/a/status/1870000000000000000")[:10] == "2024-12-20"
     assert date_from_url("https://example.org/status/1870000000000000000") is None
+
+
+def test_the_reach_of_a_post_is_measured_again_and_a_new_name_makes_no_second_one():
+    store, settings = Store(":memory:"), {"x_token": "test"}
+    collect(store, web=x_answer((1870000000000000000, "look", 70)), settings=settings)
+    renamed = x_answer((1870000000000000000, "look", 9000), users=(("7", "renamed"),))
+    collect(store, NOW + timedelta(days=1), web=renamed, settings=settings)
+    (post,) = store.rows("select * from publications where source='x'")
+    assert (post["reach"], post["author"]) == (9000, "renamed")
+    assert post["found_at"] == iso(NOW)
+
+
+def test_a_post_without_a_usable_name_is_kept_and_no_name_reaches_an_address():
+    store = Store(":memory:")
+    web = x_answer((1870000000000000000, "look", 70), users=(("7", "../evil?x="),))
+    collect(store, web=web, settings={"x_token": "test"})
+    (post,) = store.rows("select * from publications where source='x'")
+    assert (post["url"], post["author"]) == ("https://x.com/i/status/1870000000000000000", None)
+
+
+def test_found_posts_take_the_place_of_the_bare_referrer():
+    store = Store(":memory:")
+    row = {"referrers": [{"referrer": "t.co", "count": 9, "uniques": 8}]}
+    collect(store, web={}, **row)
+    assert [p["title"] for p in store.rows("select title from publications where source='x'")] == ["X"]
+    collect(
+        store,
+        NOW + timedelta(days=1),
+        web=x_answer((1870000000000000000, "look", 70)),
+        settings={"x_token": "t"},
+        **row,
+    )
+    assert [p["title"] for p in store.rows("select title from publications where source='x'")] == ["look"]
 
 
 def measured(before, after, *, release=None):
