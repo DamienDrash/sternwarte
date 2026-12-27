@@ -2,6 +2,7 @@
 
 | Module | Job |
 |---|---|
+| `net.py` | the only module that opens connections: checks the address, redirects, size and time |
 | `github.py` | GET requests with a token, without one, or through `gh` |
 | `collect.py` | one collection run; every part fails on its own and is logged in the table `sync` |
 | `outside.py` | the only way to services other than GitHub; refuses requests about private repositories |
@@ -31,6 +32,9 @@
   shows a coincidence in time and never a cause; the page and the MCP server say so.
 - **PyPI downloads stay apart.** They count requests, many of them by machines, and would drown the downloads of releases.
   A package counts only if it has the name of the repository and its page links back.
+- **Checked address, used address.** `net.py` looks a host up once, sorts out private and local addresses and connects to
+  one of the rest, so a second answer of the name server changes nothing. Redirects take the same way. A token stays with
+  the first host, and requests to GitHub follow no redirect to another one. A test fails if another module connects.
 - **The name of a private repository goes to GitHub alone.** Every source gets an `Outside` instead of a function that
   fetches, and has to say which repository a request is about; requests about private ones are refused there. A new
   source inherits this, and a test runs all sources with a private repository and reads every address.

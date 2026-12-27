@@ -3,8 +3,6 @@
 import base64
 import json
 import re
-import urllib.error
-import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -12,13 +10,13 @@ from urllib.parse import quote, urlsplit
 
 from .config import Config
 from .github import GitHub, GitHubError
+from .net import FetchError
 from .outside import Outside, is_public
 from .shape import UnexpectedAnswer, record, records
 from .store import Store
 
 EVERY_HOURS = 20
 MIN_LIST_STARS = 20  # below that, a GitHub hit is mostly a personal data dump
-MAX_BYTES = 4 * 1024 * 1024
 HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
 # Referrers that are a search, an assistant or the project itself, not somebody's publication.
 NOT_A_PUBLICATION = re.compile(
@@ -56,22 +54,6 @@ def date_from_url(url: str) -> str | None:
         return None
     seconds = ((int(found[1]) >> 22) + 1288834974657) / 1000
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def fetch(url: str, bearer: str = "") -> bytes:
-    headers = {"User-Agent": "sternwarte"} | ({"Authorization": f"Bearer {bearer}"} if bearer else {})
-    if urlsplit(url).scheme != "https":
-        raise GitHubError(0, url, "only https addresses are read")
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:  # noqa: S310
-            body = response.read(MAX_BYTES + 1)
-    except urllib.error.HTTPError as e:
-        raise GitHubError(e.code, url.split("?")[0]) from None
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise GitHubError(0, url.split("?")[0], type(e).__name__) from None
-    if len(body) > MAX_BYTES:
-        raise GitHubError(0, url.split("?")[0], "answer too large")
-    return body
 
 
 def feed_entries(body: bytes) -> list[dict]:
@@ -262,7 +244,7 @@ class Publications:
         try:
             entries = feed_entries(self.outside.get(address, about=None))
         except (ValueError, ET.ParseError) as e:
-            raise GitHubError(0, address, f"unreadable feed: {e}") from None
+            raise FetchError(0, address, f"unreadable feed: {e}") from None
         for entry in entries:
             text = entry["text"].lower()
             for repo in repos:

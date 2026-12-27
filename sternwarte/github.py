@@ -2,18 +2,18 @@
 
 import json
 import subprocess
-import urllib.error
-import urllib.request
+
+from . import net
 
 API = "https://api.github.com"
 JSON = "application/vnd.github+json"
 MAX_PAGES = 100
+MAX_BYTES = 32 * 1024 * 1024  # a page of releases with many files is large
+MAX_SECONDS = 120
 
 
-class GitHubError(Exception):
-    def __init__(self, status: int, path: str, message: str = ""):
-        super().__init__(f"HTTP {status} for {path}: {message}"[:300])
-        self.status = status
+class GitHubError(net.FetchError):
+    pass
 
 
 class GitHub:
@@ -43,21 +43,23 @@ class GitHub:
         return out
 
     def _http(self, path: str, accept: str):
-        headers = {"Accept": accept, "User-Agent": "sternwarte", "X-GitHub-Api-Version": "2022-11-28"}
-        if self._token:
-            headers["Authorization"] = f"Bearer {self._token}"
-        request = urllib.request.Request(API + path, headers=headers)  # noqa: S310 (constant https origin)
+        headers = {"Accept": accept, "X-GitHub-Api-Version": "2022-11-28"}
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-                return json.load(response)
-        except urllib.error.HTTPError as e:
-            try:
-                message = json.load(e).get("message", "")
-            except (ValueError, AttributeError):
-                message = ""
-            raise GitHubError(e.code, path, message) from None
-        except (urllib.error.URLError, TimeoutError, ValueError) as e:
-            raise GitHubError(0, path, type(e).__name__) from None
+            # Never to another host: the token and the names of private repositories are for GitHub alone.
+            status, body = net.request(
+                API + path, headers, self._token, stay=True, limit=MAX_BYTES, seconds=MAX_SECONDS
+            )
+        except net.FetchError as e:
+            raise GitHubError(0, path, e.message) from None
+        try:
+            answer = json.loads(body)
+        except ValueError as e:
+            answer = None
+            if 200 <= status < 300:
+                raise GitHubError(0, path, type(e).__name__) from None
+        if not 200 <= status < 300:
+            raise GitHubError(status, path, str(answer.get("message", "")) if isinstance(answer, dict) else "")
+        return answer
 
     def _gh(self, path: str, accept: str):
         run = subprocess.run(
