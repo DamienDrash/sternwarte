@@ -3,10 +3,17 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _names(value: str) -> frozenset[str]:
     return frozenset(part.strip().lower() for part in value.split(",") if part.strip())
+
+
+def _hosts(value: str) -> frozenset[str]:
+    """Names of hosts; a pasted address or a port is cut down to the name."""
+    found = (urlsplit(part if "//" in part else f"//{part}").hostname for part in _names(value))
+    return frozenset(host.rstrip(".") for host in found if host)
 
 
 @dataclass(frozen=True)
@@ -23,6 +30,7 @@ class Config:
     bind: str = "127.0.0.1"
     port: int = 8080
     allowed_logins: frozenset[str] = field(default_factory=frozenset)
+    allowed_hosts: frozenset[str] = field(default_factory=frozenset)
     mcp_port: int = 8081
     public_url: str = ""
     passphrase_hash: str = field(default="", repr=False)
@@ -52,6 +60,7 @@ class Config:
             bind=e.get("STERNWARTE_BIND", "127.0.0.1"),
             port=int(e.get("STERNWARTE_PORT", "8080")),
             allowed_logins=_names(e.get("STERNWARTE_ALLOWED_LOGINS", "")),
+            allowed_hosts=_hosts(e.get("STERNWARTE_ALLOWED_HOSTS", "")),
             mcp_port=int(e.get("STERNWARTE_MCP_PORT", "8081")),
             public_url=e.get("STERNWARTE_PUBLIC_URL", "").rstrip("/"),
             passphrase_hash=e.get("STERNWARTE_PASSPHRASE_HASH", ""),

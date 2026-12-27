@@ -80,6 +80,10 @@ def serve(config: Config) -> None:
         threading.Thread(target=mcp.serve_forever, daemon=True).start()
         log.info("MCP on %s:%d as %s/mcp", config.bind, config.mcp_port, config.public_url)
     log.info("dashboard on http://%s:%d", config.bind, config.port)
+    names = ", ".join(["localhost", *sorted(config.allowed_hosts)])
+    log.info("it answers under IP addresses and these names (STERNWARTE_ALLOWED_HOSTS): %s", names)
+    if config.allowed_logins and not config.allowed_hosts:
+        log.warning("STERNWARTE_ALLOWED_LOGINS is set, but no host name: `tailscale serve` needs the one it serves")
     make_server((config.bind, config.port), DashboardHandler, config=config).serve_forever()
 
 

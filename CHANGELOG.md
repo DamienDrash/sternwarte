@@ -11,11 +11,11 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Rings with the share of each repository in stars, visitors, cloners and downloads
 - Small curves of the last 14 days in the key figures
 - Downloads from PyPI per day (PyPIStats), for repositories whose package of the same name links back to them; shown apart from the downloads of releases, with the share that names an operating system
-
 - Commands `sternwarte backup` and `sternwarte restore`
 - Numbered migrations of the database, with a backup before the first change
 
 ### Changed
+- **Action needed on a server:** the dashboard answers only under `localhost`, IP addresses and the host names in the new setting `STERNWARTE_ALLOWED_HOSTS`. Enter the name you open it with, for example that of `tailscale serve`; until then it answers 403 and says what to enter ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#update)). The MCP port is unchanged
 - A backup is written to a temporary file and checked before it gets its name
 - Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
 - The daily backup is written after a failed collection too, and a failed backup is reported
