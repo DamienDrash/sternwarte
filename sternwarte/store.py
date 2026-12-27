@@ -43,6 +43,8 @@ create table if not exists publications(
 create table if not exists sync(
   repo text, part text, last_ok text, last_try text, error text, primary key(repo, part));
 """,
+    # When Sternwarte first saw a publication. Older rows keep null: it is not known for them.
+    "alter table publications add column found_at text;",
 )
 WAIT = 30  # seconds for another process to finish writing
 

@@ -98,12 +98,14 @@ class Publications:
         self.stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def add(self, repo: str, url: str, **values) -> None:
-        """Stores a publication. A known date is never replaced by a later sighting, nor a manual entry by a machine."""
+        """Stores a publication. A known date is never replaced by a later sighting, nor a manual entry by a machine.
+        `found_at` is the first sighting and stays."""
         if urlsplit(url).scheme not in ("http", "https") or not host_of(url):
             return
         old = self.store.rows("select * from publications where repo=? and url=?", repo, url)
         row = {"repo": repo, "url": url, "source": source_of(url), "title": "", "published_at": None,
-               "dated": "unknown", "reach": None, "comments": None, "site": "", "origin": "auto"} | values  # fmt: skip
+               "dated": "unknown", "reach": None, "comments": None, "site": "", "origin": "auto",
+               "found_at": old[0]["found_at"] if old else self.stamp} | values  # fmt: skip
         if old and (old[0]["origin"] == "manual" or (old[0]["dated"] == "exact" and row["dated"] != "exact")):
             row |= {k: old[0][k] for k in ("title", "published_at", "dated", "origin")}
         elif old and row["dated"] != "exact":

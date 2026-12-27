@@ -13,7 +13,7 @@ from sternwarte.collect import Collector, counts_as_download, github_day, iso
 from sternwarte.config import Config
 from sternwarte.github import GitHubError
 from sternwarte.metrics import Metrics, clean
-from sternwarte.publications import date_from_url
+from sternwarte.publications import Publications, date_from_url
 from sternwarte.store import Store
 from sternwarte.texts import ALERTS
 from sternwarte.web import DashboardHandler, McpHandler, make_server
@@ -510,6 +510,15 @@ def test_dashboard_serves_only_its_files_and_checks_logins(db):
 
 
 # ---- publications ----------------------------------------------------------------------------------------
+
+
+def test_the_first_sighting_of_a_publication_is_kept():
+    store = Store(":memory:")
+    listed(store)
+    earlier = NOW - timedelta(days=2)
+    Publications(config(), store, None, earlier, None).add("alpha", "https://blog.example/post", title="A post")
+    Publications(config(), store, None, NOW, None).add("alpha", "https://blog.example/post", title="A post")
+    assert store.rows("select found_at from publications") == [{"found_at": iso(earlier)}]
 
 
 def listing(name, stars=500, **more):
