@@ -28,8 +28,24 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
-      - name: JavaScript parses
-        run: for f in sternwarte/static/*.js; do node --check --input-type=module < "$f"; done
+
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - name: Both languages have the same sentences
+        run: npm test
+      - name: The bundle in the repository matches the sources
+        run: npm run check
+      - name: The bundle parses
+        run: node --check --input-type=module < ../sternwarte/static/instrument.js
 
   image:
     runs-on: ubuntu-latest
