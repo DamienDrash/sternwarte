@@ -113,6 +113,10 @@ const KAPITEL = [...D.repos.filter((r) => !r.leer).map((r) => ({ t: r.start, dau
 // A jump whose cause nobody recorded: say whether publications were looked for at all then, and whether some lie near it.
 function ursacheOffen(sp) { const name = D.repos[sp.repo].roh; if (D.T_ERW == null || sp.ende < D.T_ERW) return t("haupt.offenDamals");
   const nahe = D.roh.publications.filter((p) => p.repo === name && p.published_at && Date.parse(p.published_at) >= sp.t - 2 * TAG && Date.parse(p.published_at) <= sp.ende).length; return nahe ? t("haupt.offenNahe", nahe) : t("haupt.offenNichts"); }
+// Usual for a week: up to two standard deviations of a count around the median. A week with twice the usual stars is not a quiet one.
+const gewohnt = (n, m) => n <= m + 2 * Math.sqrt(Math.max(m, 1)) + 1;
+// Where the additional light comes from: one repository with at least half of the new stars is named, otherwise the sentence says that none stands out.
+const meiste = (T, n7) => { const l = D.repos.map((r) => [D.woche(T, r.i), r]).sort((a, c) => c[0] - a[0])[0]; return l && l[0] * 2 >= n7 ? t("haupt.meisteBei", rn(l[1]), l[0]) : t("haupt.keinsStichtHeraus"); };
 const dringend = { critical: 0, warning: 1, notice: 2, chance: 3 };
 function texte() {
   const T = ring.Z.T, lage = E.lage(T), ges = D.zaehle(T), eRepo = E.da ? D.repos[E.repo] : null, nRepos = D.repos.filter((r) => r.start <= T).length;
@@ -140,12 +144,12 @@ function texte() {
   else if (S.repo >= 0 && !(S.repo === E.repo && lage)) { const r = D.repos[S.repo], n = D.zaehle(T, r.i), v = bes14(r.i); zahl = fmt.zahl(n); unter = (r.leer ? t("haupt.unterRepoLeer", rn(r)) : mobil && r.roh.length > 12 ? t("haupt.unterRepoKurz", rn(r)) : t("haupt.unterRepo", rn(r), fmt.tag(r.start))) + privat(r);
     if (alt && alt.repo === r.i) sprungText(alt);
     else { const n7 = D.woche(T, r.i), m = D.median8(T, r.i); satz = r.leer ? t("haupt.repoLeer") : n ? (m == null ? t("haupt.wocheJung", mz(n7)) : t("haupt.woche", mz(n7), m)) : t("haupt.repoNochNicht");
-      stufe = v == null ? t("haupt.besucherNichts") : t("haupt.besucher14", fmt.zahl(v), fmt.kurz(D.REC0 + b * TAG)) + (m != null && n7 <= 2 * m + 3 ? " " + t("haupt.nichtsUngewoehnlich") : ""); } }
+      stufe = v == null ? t("haupt.besucherNichts") : t("haupt.besucher14", fmt.zahl(v), fmt.kurz(D.REC0 + b * TAG)) + (m != null && gewohnt(n7, m) ? " " + t("haupt.nichtsUngewoehnlich") : ""); } }
   else if (lage) { if (S.repo === E.repo) { zahl = String(lage.gesamt); unter = (mobil && eRepo.roh.length > 12 ? t("haupt.unterRepoKurz", rn(eRepo)) : t("haupt.unterRepo", rn(eRepo), fmt.tag(eRepo.start))) + privat(eRepo); } ereignisText(); }
   else if (alt) sprungText(alt);
-  else { const n7 = D.woche(T, -1), m = D.median8(T, -1), ueblich = m != null && n7 <= 2 * m + 3;
+  else { const n7 = D.woche(T, -1), m = D.median8(T, -1), ueblich = m != null && gewohnt(n7, m), offen = D.hinweise.some((a) => dringend[a.severity] < 2);
     satz = !D.repos.length ? t("haupt.keinRepo") : ges ? t(m == null ? "haupt.ersteWochen" : ueblich ? "haupt.ruhig" : "haupt.mehrLicht") : t("haupt.keinStern");
-    stufe = !D.repos.length ? t("haupt.keinRepoMehr") : !ges ? (ersterStern ? t("haupt.ersterZuendet", fmt.tag(ersterStern.t)) : t("haupt.keinSternMehr")) : m == null ? t("haupt.wocheJung", mz(n7)) : t("haupt.woche", mz(n7), m) + " " + t(ueblich ? "haupt.nichtsZuTun" : "haupt.keinsStichtHeraus"); }
+    stufe = !D.repos.length ? t("haupt.keinRepoMehr") : !ges ? (ersterStern ? t("haupt.ersterZuendet", fmt.tag(ersterStern.t)) : t("haupt.keinSternMehr")) : m == null ? t("haupt.wocheJung", mz(n7)) : t("haupt.woche", mz(n7), m) + " " + (ueblich ? (offen ? "" : t("haupt.nichtsZuTun")) : meiste(T, n7)); }
   setz($("jahr"), S.spielt && T >= D.E0 ? String(new Date(T).getUTCFullYear()) : ""); setz($("zahl"), zahl); setz($("unter"), unter); setz($("lese"), S.ansicht !== "himmel" && plan ? plan.lies || "" : ""); setz($("satz"), satz); setz($("stufe"), stufe); setz($("folge"), folge);
   const tb = $("tat"); setz(tb, tat); tb.className = tat ? "da" : ""; tb.dataset.id = tatId; $("hin").disabled = !(lage && !S.nah && !S.stern && S.ansicht === "himmel" && !S.spielt); $("hin").tabIndex = $("hin").disabled ? -1 : 0;
   $("anker").style.display = satz && S.ansicht === "himmel" ? "" : "none";

@@ -190,7 +190,7 @@ export function baueErw(ctx) {
     if (!filterBlock.hidden) lauf.append(filterBlock);
     if (sel) maleEinzeln(sel); else if (Z.modus === "repos") maleRepos(); else {
       if (!satzUnten && (!hoch || Z.gross || fazitPasst)) lauf.append(setze(el("p", "fazit erw-summe"), fazit()));   // on a phone the sentence stands in the basic state only if two whole entries and enough sky fit next to it (ordne decides)
-      if (!liste.length) lauf.append(el("p", "erw-leer", vorSuche() ? t("erw.leerVor", fmt.tag(st.sucheAb)) : E.length ? t("erw.leerFilter") : st.sucheAb == null ? t("erw.leerSeitUnbekannt") : t("erw.leerNichts")));
+      if (!liste.length) lauf.append(el("p", "erw-leer", vorSuche() ? t("erw.leerVor", fmt.tag(st.sucheAb)) : E.length ? t("erw.leerFilter") : st.sucheAb == null ? `${satzUnten || (hoch && !Z.gross && !fazitPasst) ? t("erw.fazitNichts") + " " : ""}${t("erw.leerSeitUnbekannt")}` : t("erw.leerNichts")));
       const ol = el("ol", "erw-liste"); let g = null; for (const e of liste) { const name = gruppe(e); if (name !== g) { g = name; if (!hoch && !ohneHimmel) ol.append(el("li", "erw-gruppe", name)); } const li = el("li"); li.append(zeile(e)); ol.append(li); } lauf.append(ol);
       if (satzUnten && liste.length) lauf.append(setze(el("p", "fazit erw-summe"), fazit())); }   // in landscape a whole entry comes first, the summary sentence follows at the end of the list
     lauf.scrollTop = gleich ? roll : 0;
