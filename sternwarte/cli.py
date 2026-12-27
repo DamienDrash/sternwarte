@@ -1,4 +1,4 @@
-"""Command line: `sternwarte serve | collect | publication | briefing | mcp | demo | hash`."""
+"""Command line: `sternwarte serve | collect | publication | briefing | backup | restore | mcp | demo | hash`."""
 
 import argparse
 import getpass
@@ -20,7 +20,7 @@ from .net import fetch
 from .oauth import OAuth, hash_passphrase
 from .outside import Outside
 from .publications import Publications, date_from_url
-from .store import Store
+from .store import Store, StoreError, backup, restore
 from .web import DashboardHandler, McpHandler, make_server
 
 log = logging.getLogger("sternwarte")
@@ -34,7 +34,7 @@ def collect(config: Config, via_gh: bool = False) -> int:
         try:
             failures = Collector(config, store, GitHub(config.token, via_gh)).run()
         finally:  # what the run did store is worth a copy, however it ended
-            backed_up = daily_backup(config, store)
+            backed_up = daily_backup(config)
     if not backed_up:
         failures.append("backup: failed, see above")
     for line in failures:
@@ -43,14 +43,14 @@ def collect(config: Config, via_gh: bool = False) -> int:
     return 1 if failures else 0
 
 
-def daily_backup(config: Config, store: Store) -> bool:
+def daily_backup(config: Config) -> bool:
     """One copy a day; older ones go only after the new one is there. Never hides the error of the run before it."""
     folder = config.data_dir / "backup"
     try:
-        store.backup(folder / f"sternwarte-{datetime.now(UTC):%Y-%m-%d}.db")
+        backup(config.db_path, folder / f"sternwarte-{datetime.now(UTC):%Y-%m-%d}.db")
         for old in sorted(folder.glob("sternwarte-*.db"))[:-BACKUPS]:
             old.unlink()
-    except (OSError, sqlite3.Error):
+    except (OSError, sqlite3.Error, StoreError):
         log.exception("backup failed")
         return False
     return True
@@ -108,7 +108,28 @@ def publication(config: Config, args: argparse.Namespace) -> None:
         )
 
 
+def save(config: Config, target: Path | None) -> None:
+    target = target or config.data_dir / "backup" / f"manual-{datetime.now(UTC):%Y-%m-%dT%H%M%SZ}.db"
+    if target.exists():
+        sys.exit(f"{target} exists already")
+    print(backup(config.db_path, target))
+
+
+def bring_back(config: Config, source: Path) -> None:
+    kept = restore(source, config.db_path)
+    print(f"restored {config.db_path} from {source}")
+    if kept:
+        print(f"the state before is kept in {kept}")
+
+
 def main() -> None:
+    try:
+        run()
+    except StoreError as e:
+        sys.exit(str(e))
+
+
+def run() -> None:
     parser = argparse.ArgumentParser(prog="sternwarte", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sternwarte {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -122,6 +143,10 @@ def main() -> None:
     p.add_argument("--date", type=date.fromisoformat, help="day of publication, YYYY-MM-DD")
     p.add_argument("--remove", action="store_true", help="delete the entry instead")
     commands.add_parser("briefing", help="print the daily briefing as JSON")
+    b = commands.add_parser("backup", help="write a checked copy of the database")
+    b.add_argument("file", type=Path, nargs="?", help="a new file; by default one in the folder backup of the data")
+    r = commands.add_parser("restore", help="replace the database by a backup; the present state is kept beside it")
+    r.add_argument("file", type=Path)
     commands.add_parser("mcp", help="MCP server over stdio, for clients on this computer")
     commands.add_parser("hash", help="read a passphrase and print its hash for STERNWARTE_PASSPHRASE_HASH")
     d = commands.add_parser("demo", help="write a static dashboard with simulated data")
@@ -138,6 +163,10 @@ def main() -> None:
     elif args.command == "briefing":
         with Store(config.db_path) as store:
             print(json.dumps(Metrics(store).briefing(), ensure_ascii=False, indent=2))
+    elif args.command == "backup":
+        save(config, args.file)
+    elif args.command == "restore":
+        bring_back(config, args.file)
     elif args.command == "mcp":
         serve_stdio(config.db_path)
     elif args.command == "hash":

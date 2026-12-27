@@ -49,5 +49,40 @@ Then connect a client: [MCP.md](MCP.md).
 
 ## Backup
 
-`data/sternwarte.db` holds figures that exist nowhere else. A copy is written to `data/backup/` once a day and kept for
-seven days; it is consistent, so include that folder in the backup of the server.
+`data/sternwarte.db` holds figures that exist nowhere else. A copy is written to `data/backup/` after the collections of
+each day, failed ones included, and kept for seven days. Each copy is checked before it gets its name. Include that
+folder in the backup of the server, because it lies on the same disk as the database.
+
+| File in `data/backup/` | Written | Deleted |
+|---|---|---|
+| `sternwarte-<day>.db` | daily | after seven newer ones |
+| `before-schema-<n>-<day>.db` | before an update changes the database | never |
+| `before-restore-<time>.db`, `damaged-<time>.db` | by `restore`, the state it replaced | never |
+| `manual-<time>.db` | by `backup` | never |
+
+```bash
+docker exec sternwarte python -m sternwarte backup
+docker exec sternwarte python -m sternwarte restore /data/backup/sternwarte-2026-12-20.db
+```
+
+`restore` checks the file first and refuses one that is damaged, belongs to something else or comes from a newer version.
+The service may keep running. Only if the present database is damaged, stop it and run the command in its place:
+
+```bash
+docker compose stop
+docker compose run --rm sternwarte restore /data/backup/sternwarte-2026-12-20.db
+docker compose up -d
+```
+
+`data/oauth.db` is not part of these copies. Without it, ChatGPT and Claude have to be connected again.
+
+## Update
+
+```bash
+cd /opt/sternwarte && git pull && cd deploy && docker compose up -d --build
+```
+
+The first start of a version with a new schema saves the database and then changes it in one step; if that fails, the
+database stays as it was and the log says why. A version older than the database refuses to start; to go back, install
+the older version and let it `restore` the matching `before-schema` file. Versions from before the numbering of the
+schema can read schema 1 as it is.

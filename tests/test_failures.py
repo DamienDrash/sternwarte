@@ -184,6 +184,6 @@ def test_a_failed_backup_is_reported_and_deletes_no_older_one(tmp_path, monkeypa
         raise OSError("disk full")
 
     monkeypatch.setattr(Collector, "run", lambda _self: [])
-    monkeypatch.setattr(Store, "backup", backup)
+    monkeypatch.setattr(cli, "backup", backup)
     assert cli.collect(config(data_dir=tmp_path)) == 1
     assert len(list(folder.iterdir())) == 9

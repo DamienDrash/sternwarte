@@ -12,7 +12,11 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Small curves of the last 14 days in the key figures
 - Downloads from PyPI per day (PyPIStats), for repositories whose package of the same name links back to them; shown apart from the downloads of releases, with the share that names an operating system
 
+- Commands `sternwarte backup` and `sternwarte restore`
+- Numbered migrations of the database, with a backup before the first change
+
 ### Changed
+- A backup is written to a temporary file and checked before it gets its name
 - Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
 - The daily backup is written after a failed collection too, and a failed backup is reported
 - Private repositories (`STERNWARTE_INCLUDE_PRIVATE`) are looked up nowhere but at `api.github.com`; for them, publications come from referring sites, feeds and by hand
