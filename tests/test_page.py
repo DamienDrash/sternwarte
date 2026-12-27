@@ -46,8 +46,26 @@ def test_the_demo_is_written_with_the_page_and_marked(tmp_path):
     data = json.loads((tmp_path / "api" / "instrument.json").read_text())
     assert data["demo"] is True and data["stars"]
     page = (tmp_path / "index.html").read_text()
-    assert 'src="instrument.js"' in page and "<script>" not in page and "http" not in page.replace("http-equiv", "")
+    assert 'src="instrument.js"' in page and "<script>" not in page
+    loaded = re.findall(
+        r'<(?:script|img|link rel="(?:icon|stylesheet|apple-touch-icon)")[^>]*(?:src|href)="([^"]+)"', page
+    )
+    assert "instrument.css" in loaded and not [address for address in loaded if "//" in address]
     assert (tmp_path / "instrument.js").stat().st_size > 100_000 and (tmp_path / "instrument.css").is_file()
+
+
+def test_the_demo_says_what_it_is_and_where_the_project_lives(tmp_path):
+    demo.build(tmp_path)
+    page = (tmp_path / "index.html").read_text()
+    assert f'<link rel="canonical" href="{demo.SITE}">' in page and f'<a id="code" href="{demo.CODE}">' in page
+    assert page.count("<h1") == page.count("<title>") == page.count('name="description"') == 1
+    assert len(demo.TITLE) <= 65 and len(demo.ABOUT) <= 200 and "noindex" not in page
+    facts = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page)[1])
+    assert facts["name"] == "Sternwarte" and facts["sameAs"] == demo.CODE
+    assert "invented" in page.split("<noscript>")[1].split("</noscript>")[0]
+    assert (tmp_path / "social-preview.png").is_file() and "og:image" in page
+    assert demo.BING_CODE in page and demo.GOOGLE_FILE in (tmp_path / demo.GOOGLE_FILE).read_text()
+    assert f"<loc>{demo.SITE}</loc>" in (tmp_path / "sitemap.xml").read_text()
 
 
 def test_the_page_loads_nothing_from_elsewhere_and_runs_no_inline_script():

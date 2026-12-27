@@ -22,8 +22,8 @@ const zeit = {
 const daten = { de: { uebrige: "übrige und unbekannt" }, en: { uebrige: "others and unknown" } };
 // Kinds of publications, as in the table `publications`.
 const quelle = {
-  de: { github: "GitHub-Liste", hackernews: "Hacker News", x: "X", reddit: "Reddit", linkedin: "LinkedIn", youtube: "YouTube", website: "Website" },
-  en: { github: "GitHub list", hackernews: "Hacker News", x: "X", reddit: "Reddit", linkedin: "LinkedIn", youtube: "YouTube", website: "Website" },
+  de: { github: "GitHub-Liste", hackernews: "Hacker News", x: "X", reddit: "Reddit", linkedin: "LinkedIn", youtube: "YouTube", website: "Website", postVon: (name) => `der Post von @${name} auf X` },
+  en: { github: "GitHub list", hackernews: "Hacker News", x: "X", reddit: "Reddit", linkedin: "LinkedIn", youtube: "YouTube", website: "Website", postVon: (name) => `the post by @${name} on X` },
 };
 // The state of the sources, as the last collection left it.
 const quellen = {

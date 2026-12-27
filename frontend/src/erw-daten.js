@@ -4,13 +4,13 @@
 import { TAG } from "./daten.js";
 import { esc, sicher } from "./i18n.js";
 
-const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
+export const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
 const zeit = (s) => (s ? Date.parse(s.length === 10 ? s + "T00:00:00Z" : s) : null);
 
 export function baueErwDaten(D) {
   const roh = (D.roh.publications || []).filter((p) => D.namen.has(p.repo)).map((p) => {
     const published_at = zeit(p.published_at), fund = zeit(p.found_at);
-    return { id: hash(p.repo + "|" + p.url), repo: D.repos[D.namen.get(p.repo)].name, ri: D.namen.get(p.repo), title: esc(p.title), rohTitel: p.title, url: sicher(p.url), source: p.source, published_at, dated: p.dated, reach: p.reach, comments: p.comments,
+    return { id: hash(p.repo + "|" + p.url), repo: D.repos[D.namen.get(p.repo)].name, ri: D.namen.get(p.repo), title: esc(p.title), rohTitel: p.title, url: sicher(p.url), source: p.source, published_at, dated: p.dated, reach: p.reach, comments: p.comments, author: p.author || null,
       name: p.source === "website" && p.site ? esc(p.site) : null, rohName: p.source === "website" && p.site ? p.site : null, fundBekannt: fund != null,
       // Known from its first sighting. Rows from before that was recorded count from their date, undated ones from the start.
       gefunden: fund ?? published_at ?? -Infinity,

@@ -5,9 +5,11 @@ recorded for the last sixty days with one day lost, a source that has been faili
 small repository that got as many stars in a day as in the months before, with two publications that may explain it.
 """
 
+import html
 import json
 import math
 import random
+import re
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,6 +18,28 @@ from .collect import iso
 from .instrument import payload
 from .metrics import Metrics
 from .store import Store
+
+SITE, CODE = "https://damiendrash.github.io/sternwarte/", "https://github.com/DamienDrash/sternwarte"
+# Public by design: Google Search Console and Bing Webmaster Tools read them from the page to see who runs it.
+GOOGLE_FILE, BING_CODE = "googlee80925231b2b20eb.html", "E25F98B75408FB595A8781E6AA0617C4"
+TITLE = "Sternwarte demo: GitHub traffic history and stars as a galaxy"
+ABOUT = (
+    "Self-hosted dashboard for GitHub repositories: keeps traffic longer than GitHub's 14 days, shows every star in a "
+    "galaxy and finds the posts behind a jump. Demo with invented data."
+)
+# For search engines and browsers that do not run the page. It says what the page itself shows.
+WITHOUT_SCRIPT = f"""<div class="ohne">
+<p>This is a demo of Sternwarte. All repositories and figures in it are invented. The page needs JavaScript.</p>
+<p>Sternwarte is a self-hosted, open-source observatory for GitHub repositories.</p>
+<ul>
+<li>Traffic history: views, visitors, clones and referring sites, kept beyond the 14 days GitHub shows</li>
+<li>A galaxy in which every star given on GitHub is one star, and a time wheel back to any day</li>
+<li>Mentions on GitHub lists, Hacker News, feeds and X beside the stars and visitors that followed</li>
+<li>Early warnings that say what to do, and an MCP server for ChatGPT and Claude</li>
+</ul>
+<p><a href="{CODE}">Code and installation guide on GitHub</a></p>
+<p lang="de">Demo der Sternwarte mit erfundenen Daten. <a href="{CODE}/blob/main/README.de.md">Anleitung auf Deutsch</a></p>
+</div>"""
 
 RECORDED = 60  # days of traffic, as if the service had been installed then
 LOST = 17  # days ago: a day without any figure
@@ -221,11 +245,61 @@ def _sync(store: Store, now: datetime) -> None:
     store.upsert("sync", ("repo", "part"), rows)
 
 
+def _describe(page: str, picture: bool) -> str:
+    """The page of the demo says to search engines and in link previews what it is and where the project lives."""
+    title, about = html.escape(TITLE), html.escape(ABOUT)
+    facts = {
+        "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sternwarte", "url": SITE,
+        "description": ABOUT, "applicationCategory": "DeveloperApplication", "operatingSystem": "Linux, macOS, Docker",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0", "sameAs": CODE,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+    }  # fmt: skip
+    head = [
+        f'<link rel="canonical" href="{SITE}">',
+        f'<meta name="msvalidate.01" content="{BING_CODE}">',
+        '<meta property="og:type" content="website">',
+        '<meta property="og:site_name" content="Sternwarte">',
+        f'<meta property="og:url" content="{SITE}">',
+        f'<meta property="og:title" content="{title}">',
+        f'<meta property="og:description" content="{about}">',
+        f'<meta name="twitter:card" content="{"summary_large_image" if picture else "summary"}">',
+    ]
+    if picture:
+        head += [
+            f'<meta property="og:image" content="{SITE}social-preview.png">',
+            '<meta property="og:image:width" content="1280">',
+            '<meta property="og:image:height" content="640">',
+        ]
+    head.append(f'<script type="application/ld+json">{json.dumps(facts)}</script>')
+    for pattern, new in (
+        (r'<meta name="description"[^>]*>', f'<meta name="description" content="{about}">'),
+        (r"<title>.*?</title>", f"<title>{title}</title>\n" + "\n".join(head)),
+        (r'<h1 class="sr">.*?</h1>', f'<h1 class="sr">{title}</h1>'),
+        (r'<a id="code" hidden></a>', f'<a id="code" href="{CODE}">Code on GitHub</a>'),
+        (r"<noscript>.*?</noscript>", f"<noscript>{WITHOUT_SCRIPT}</noscript>"),
+    ):
+        page, found = re.subn(pattern, lambda _match, new=new: new, page, flags=re.DOTALL)
+        if found != 1:
+            raise ValueError(f"index.html has no single place for {pattern}")
+    return page
+
+
 def build(target: Path) -> None:
     now = datetime.now(UTC)
     with Store(":memory:") as store:
         fill(store, now)
         data = payload(Metrics(store, now)) | {"demo": True}
-    shutil.copytree(Path(__file__).parent / "static", target, dirs_exist_ok=True)
+    package = Path(__file__).parent
+    shutil.copytree(package / "static", target, dirs_exist_ok=True)
+    picture = package.parent / "assets" / "social-preview.png"  # only in a checkout, not in an installed package
+    if picture.is_file():
+        shutil.copy(picture, target)
+    index = target / "index.html"
+    index.write_text(_describe(index.read_text(encoding="utf-8"), picture.is_file()), encoding="utf-8")
+    (target / GOOGLE_FILE).write_text(f"google-site-verification: {GOOGLE_FILE}")
+    (target / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{SITE}</loc><lastmod>{now:%Y-%m-%d}</lastmod></url></urlset>\n"
+    )
     (target / "api").mkdir(exist_ok=True)
     (target / "api" / "instrument.json").write_text(json.dumps(data, separators=(",", ":")))

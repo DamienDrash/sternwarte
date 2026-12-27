@@ -45,6 +45,8 @@ create table if not exists sync(
 """,
     # When Sternwarte first saw a publication. Older rows keep null: it is not known for them.
     "alter table publications add column found_at text;",
+    # Who wrote it, where the source says so: posts on X.
+    "alter table publications add column author text;",
 )
 WAIT = 30  # seconds for another process to finish writing
 

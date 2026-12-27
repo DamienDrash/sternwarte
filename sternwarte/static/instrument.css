@@ -66,7 +66,8 @@ body.reise #satz{font-size:28px;text-align:center}body.reise #stufe{text-align:c
 body.reise #ansichten,body.reise #fuss,body.reise #werk,body.reise #bild{opacity:0;pointer-events:none}
 .zeiten button{display:block;width:100%;color:var(--matt);padding:11px 0 11px 18px;min-height:44px;position:relative}.zeiten button b{display:inline-block;min-width:8.6em;font-weight:400;color:var(--hell)}.zeiten button[aria-current=true] b{font-weight:600}.zeiten button[aria-current=true]::before{content:"";position:absolute;left:0;top:50%;width:8px;height:2px;background:var(--bernstein)}
 #dtafel{left:clamp(12px,3.4vw,52px);top:clamp(52px,7vh,66px);width:330px;max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px)}
-#demo{pointer-events:auto;color:var(--matt);font-size:13px;padding:14px 8px 14px 0;margin:-14px 0;min-height:44px;white-space:nowrap}#demo::after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 0 3px 8px}
+#demo{pointer-events:auto;color:var(--bernstein);font-weight:600;font-size:14px;padding:14px 8px 14px 0;margin:-14px 0;min-height:44px;white-space:nowrap}
+#code{pointer-events:auto;display:inline-block;color:var(--bernstein);font-size:14px;line-height:20px;padding:12px 12px 12px 0;text-underline-offset:3px;text-shadow:0 0 5px #000,0 0 12px #000}#code[hidden],body.diagramm #code,body.nah #code,body.reise #code,body.aufnahme #code{display:none}#demo::after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 0 3px 8px}
 #stoer{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;font-size:18px;z-index:5;max-width:min(520px,86vw)}#stoer[hidden]{display:none}#stoer span{display:block;font-size:14px;color:var(--matt);margin-top:8px}#stoer button{margin-top:14px;padding:12px 0;min-height:44px;border-bottom:1px solid #fff}
 #anker{position:fixed;left:clamp(20px,3.4vw,52px);width:340px;pointer-events:none;transition:opacity .5s}
 #hin{display:block;width:100%;padding:0;pointer-events:none}
@@ -74,6 +75,7 @@ body.reise #ansichten,body.reise #fuss,body.reise #werk,body.reise #bild{opacity
 #stufe{font-size:16px;line-height:1.42;color:var(--matt);margin-top:8px;display:block}#stufe b{color:var(--hell)}
 #tat{pointer-events:auto;margin-top:16px;background:var(--bernstein);color:#191100;font-weight:600;font-size:16px;line-height:1.25;padding:14px 20px;border-radius:2px;min-height:50px;display:none}
 #tat.da{display:inline-block}#tat:focus-visible{outline-color:#fff}
+#tat.leise{background:none;color:var(--bernstein);font-weight:400;padding:12px 12px 12px 0;margin-top:2px;min-height:44px;width:auto;text-align:left;text-decoration:underline;text-underline-offset:3px}
 #tat.fertig{background:none;color:var(--bernstein);padding-left:0;cursor:default}
 #folge{font-size:13px;color:var(--matt);margin-top:9px;min-height:18px}
 body.vorspiel #anker,body.vorspiel #namen,body.vorspiel #ansichten,body.vorspiel #fuss,body.vorspiel #werk,body.vorspiel #unter,body.vorspiel #spiel{opacity:0}

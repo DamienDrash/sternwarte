@@ -275,7 +275,7 @@ class Metrics:
         lists = self.source_lists("referrer", None if on is None else _day(on))
         sent = [s["uniques"] for s in lists if p["site"] and s["repo"] == p["repo"]
                 and s["name"].lower().removeprefix("www.") == p["site"]]  # fmt: skip
-        out = {k: p[k] for k in ("repo", "url", "source", "published_at", "dated", "reach", "comments")}
+        out = {k: p[k] for k in ("repo", "url", "source", "author", "published_at", "dated", "reach", "comments")}
         out |= {"title": clean(p["title"], 100), "visitors_sent_14d": max(sent, default=None), "verdict": "undated",
                 "visitors": None, "stars": None, "curve": None, "also": 0}  # fmt: skip
         if not p["published_at"]:

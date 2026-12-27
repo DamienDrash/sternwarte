@@ -8,6 +8,7 @@ from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 from statistics import median
 
+from .collect import github_day
 from .metrics import Metrics, _day, clean, precision, who
 
 # A day stands out when it brought at least this many stars and at least as many as a usual week.
@@ -42,11 +43,8 @@ def jumps(m: Metrics) -> list[dict]:
     """
     found = []
     for repo in m.repos:
-        days = sorted(
-            date.fromisoformat(s["starred_at"][:10]).toordinal()
-            for s in m.stars
-            if s["repo"] == repo["name"] and s["removed_at"] is None
-        )
+        present = [s for s in m.stars if s["repo"] == repo["name"] and s["removed_at"] is None]
+        days = sorted(date.fromisoformat(s["starred_at"][:10]).toordinal() for s in present)
 
         def given(lo: int, hi: int, days=days) -> int:
             """Stars on the days lo to hi, both included."""
@@ -68,16 +66,20 @@ def jumps(m: Metrics) -> list[dict]:
                 runs.append([d])
         for run in runs:
             peak = max(run, key=lambda d: given(d, d))
+            first, last = date.fromordinal(run[0]).isoformat(), date.fromordinal(run[-1]).isoformat()
             found.append(
                 {
                     "repo": repo["name"],
-                    "from": date.fromordinal(run[0]).isoformat(),
-                    "to": date.fromordinal(run[-1]).isoformat(),
+                    "from": first,
+                    "to": last,
                     "stars": given(run[0], run[-1]),
                     "before": given(0, run[0] - 1),
                     "peak_day": date.fromordinal(peak).isoformat(),
                     "peak": given(peak, peak),
                     "usual_per_week": round(usual(run[0]), 1),
+                    "candidates": _candidates(
+                        m, repo["name"], first, [s for s in present if first <= s["starred_at"][:10] <= last]
+                    ),
                 }
             )
     return sorted(found, key=lambda j: (j["to"], j["peak"]))
@@ -92,7 +94,8 @@ def event(m: Metrics, found: list[dict]) -> dict | None:
         stars = [
             s for s in m.stars if s["repo"] == jump["repo"] and s["removed_at"] is None and s["starred_at"][:10] == day
         ]
-        timed = sorted(s["starred_at"] for s in stars if precision(s) == "exact")
+        exact = [s for s in stars if precision(s) == "exact"]
+        timed = sorted(s["starred_at"] for s in exact)
         if len(timed) < JUMP_LEAST:
             continue
         earlier = sum(
@@ -107,32 +110,46 @@ def event(m: Metrics, found: list[dict]) -> dict | None:
             "without_time": len(stars) - len(timed),
             "before": earlier,
             "usual_per_week": jump["usual_per_week"],
-            "candidates": _candidates(m, jump["repo"], day, timed),
+            "candidates": _candidates(m, jump["repo"], day, exact),
         }
     return None
 
 
-def _candidates(m: Metrics, repo: str, day: str, timed: list[str]) -> list[dict]:
+def _after(star: dict, moment: str) -> bool | None:
+    """Whether a star was recorded after a moment. None if only its day is known and it is the same one."""
+    if precision(star) != "day":
+        return star["starred_at"] >= moment
+    given, day = star["starred_at"][:10], github_day(_moment(moment)).isoformat()
+    return None if given == day else given > day
+
+
+def _candidates(m: Metrics, repo: str, day: str, stars: list[dict]) -> list[dict]:
     """Up to two publications from the day before the jump until its last star, the better supported one first.
 
     Stages, each from the moment it was known: `possible` (published in time), `probable` (the first candidate, if
-    more stars of the day came after it than before), `supported` (its site also sent a fair share of the visitors).
+    more than half of the stars came after it), `supported` (its site also sent a fair share of the visitors).
     Nothing here is ever `confirmed`: only the owner could say that.
     """
     start = _day(date.fromisoformat(day) - timedelta(days=1))
+    end = max(s["starred_at"] for s in stars)
     raw = {(p["repo"], p["url"]): p for p in m.publications}
     near = [
         p
         for p in m.impact()
-        if p["repo"] == repo and p["dated"] == "exact" and p["published_at"] and start <= p["published_at"] <= timed[-1]
+        if p["repo"] == repo and p["dated"] == "exact" and p["published_at"] and start <= p["published_at"] <= end
     ]
-    near.sort(key=lambda p: (-(p["visitors_sent_14d"] or 0), -(p["reach"] or 0), p["published_at"]))
+    sides = {p["url"]: [_after(s, p["published_at"]) for s in stars] for p in near}
+
+    def most(p: dict) -> bool:
+        return 2 * sides[p["url"]].count(True) > len(stars)
+
+    # What came when most stars were already there explains the jump least, however far it reached.
+    near.sort(key=lambda p: (not most(p), -(p["visitors_sent_14d"] or 0), -(p["reach"] or 0), p["published_at"]))
     views, _given = m.per_day(repo)
     out = []
     for rank, p in enumerate(near[:2]):
-        after = sum(1 for t in timed if t >= p["published_at"])
         known = raw[repo, p["url"]].get("found_at") or p["published_at"]
-        stages = [{"from": known, "stage": "probable" if rank == 0 and 2 * after > len(timed) else "possible"}]
+        stages = [{"from": known, "stage": "probable" if rank == 0 and most(p) else "possible"}]
         site = raw[repo, p["url"]]["site"]
         lists = [
             s
@@ -151,9 +168,11 @@ def _candidates(m: Metrics, repo: str, day: str, timed: list[str]) -> list[dict]
                 stages.append({"from": max(at or lists[0]["day"] + "T23:59:59Z", known), "stage": "supported"})
         out.append(
             {
-                "url": p["url"], "title": p["title"], "source": p["source"], "site": clean(site, 80),
+                "url": p["url"], "title": p["title"], "source": p["source"], "author": p["author"],
+                "site": clean(site, 80),
                 "published_at": p["published_at"], "found_at": raw[repo, p["url"]].get("found_at"),
-                "stars_before": len(timed) - after, "stars_after": after, "reach": p["reach"],
+                "stars_before": sides[p["url"]].count(False), "stars_after": sides[p["url"]].count(True),
+                "reach": p["reach"],
                 "visitors_sent_14d": sent, "visitors_14d": total, "stages": stages,
             }
         )  # fmt: skip

@@ -6,13 +6,14 @@ import { baueRing } from "./ring.js";
 import { baueAnsicht, ANSICHTEN as GEMELDET } from "./ansichten.js";
 import { baueBild } from "./bild.js";
 import { messeBuehne } from "./buehne.js";
+import { hash } from "./erw-daten.js";
 
 const E = D.ereignis, $ = (id) => document.getElementById(id);
 // The fixed parts of the page get their words here, before anything is measured.
 { document.documentElement.lang = lang; for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t); for (const el of document.querySelectorAll("[data-t-aria]")) el.setAttribute("aria-label", t(el.dataset.tAria));
   $("legende").innerHTML = t("haupt.legende") + (D.kornJe > 1 ? t("haupt.kornJe", D.kornJe) : ""); $("spiel").textContent = t("haupt.vonAnfang"); $("stoertext").textContent = t("seite.angehalten"); $("stoermehr").textContent = t("seite.kommtZurueck"); $("neu").textContent = t("seite.neuLaden");
   $("tasten").innerHTML = `<button class="zu" data-zu="tasten" aria-label="${t("haupt.hilfeZu")}">${t("haupt.schliessen")}</button>${t("haupt.hilfe", true)}<p><button id="sprache">${t("haupt.sprache")}</button></p>`;
-  const demo = $("demo"); demo.hidden = !D.demo; if (D.demo) demo.innerHTML = t("haupt.demoKnopf"); }
+  const demo = $("demo"), code = $("code"); demo.hidden = !D.demo; code.hidden = !D.demo || !code.href; if (D.demo) { demo.innerHTML = t("haupt.demoKnopf"); code.textContent = t("haupt.demoCode"); } }
 const P = new URLSearchParams(location.hash.slice(1)), mq = matchMedia("(prefers-reduced-motion: reduce)");
 let still = mq.matches || P.get("still") === "1"; mq.addEventListener?.("change", () => { still = mq.matches; weck(); });
 const ruhig = () => still, klemm = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -28,7 +29,7 @@ const MOMENTE = (() => { if (!E.da) return {}; const k = E.kand[0], o = { ruhig:
 const privat = (r) => (r.privat ? ` · ${t("haupt.privat")}` : "");
 // A name in the head line: cut with an ellipsis where it is longer than its place (GitHub allows 100 characters).
 const rn = (r) => `<span class="rn">${r.name}</span>`;
-$("dtafel").innerHTML = `<button class="zu" data-zu="dtafel" aria-label="${t("haupt.demoZu")}">${t("haupt.schliessen")}</button><h2>${t("haupt.demoTitel")}</h2><p class="zeiten">${Object.entries(MOMENTE).sort((a, b) => a[1] - b[1]).map(([id, ms]) => `<button data-zeit="${id}"><b>${fmt.wt(ms)} ${fmt.kurz(ms)} ${fmt.uhr(ms)}</b>${t("haupt.moment." + id)}</button>`).join("")}</p><p>${t("haupt.demoText")}</p>`;
+$("dtafel").innerHTML = `<button class="zu" data-zu="dtafel" aria-label="${t("haupt.demoZu")}">${t("haupt.schliessen")}</button><h2>${t("haupt.demoTitel")}</h2><p class="zeiten">${Object.entries(MOMENTE).sort((a, b) => a[1] - b[1]).map(([id, ms]) => `<button data-zeit="${id}"><b>${fmt.wt(ms)} ${fmt.kurz(ms)} ${fmt.uhr(ms)}</b>${t("haupt.moment." + id)}</button>`).join("")}</p><p>${t("haupt.demoText")}</p>${$("code").href ? `<p><a href="${esc($("code").href)}">${t("haupt.demoCode")}</a></p>` : ""}`;   // the demo is written with the address of the project (demo.py)
 
 const ring = baueRing($("ring"), D, ruhig, () => {});
 try { if (P.get("ohnegl")) throw new Error("Test"); himmel = baueHimmel($("himmel"), D, ruhig); baueBild(himmel); /* light layer of the wheel views */ } catch (e) { himmel = null; if (!P.get("ohnegl")) console.error(e); }   // without WebGL 2 the drawn still image takes over; the reason goes to the console
@@ -116,6 +117,10 @@ function ursacheOffen(sp) { const name = D.repos[sp.repo].roh;
   const nahe = D.roh.publications.filter((p) => p.repo === name && p.published_at && Date.parse(p.published_at) >= sp.t - 2 * TAG && Date.parse(p.published_at) <= sp.ende).length;
   if (nahe) return t("haupt.offenNahe", nahe);
   return t(D.T_ERW == null || sp.ende < D.T_ERW ? "haupt.offenDamals" : "haupt.offenNichts"); }
+// The best supported publication for an earlier jump, as the server judged it. Its counts hold for the whole jump, so they are shown only once it is over.
+function spurVon(sp, T) { const k = sp.kand[0]; if (!k || T < sp.ende) return null; let s = null; for (const x of k.stufen) if (x.ab <= T) s = x.stufe; if (!s) return null;
+  const wann = `${fmt.kurz(k.t)} ${fmt.uhr(k.t)} ${t("zeit.utc")}`, r = k.roh;
+  return { satz: s === "supported" ? t("haupt.spurGestuetzt", k.wer, wann, r.visitors_sent_14d, r.visitors_14d, k.kanal) : t(s === "probable" ? "haupt.spurWahrscheinlich" : "haupt.spurMoeglich", k.wer, wann, r.stars_after, r.stars_before), id: hash(D.repos[sp.repo].roh + "|" + r.url), knopf: t(r.source === "x" ? "haupt.zumPost" : "haupt.zurErwaehnung") }; }
 // Usual for a week: up to two standard deviations of a count around the median. A week with twice the usual stars is not a quiet one.
 const gewohnt = (n, m) => n <= m + 2 * Math.sqrt(Math.max(m, 1)) + 1;
 // Where the additional light comes from: one repository with at least half of the new stars is named, otherwise the sentence says that none stands out.
@@ -123,7 +128,7 @@ const meiste = (T, n7) => { const l = D.repos.map((r) => [D.woche(T, r.i), r]).s
 const dringend = { critical: 0, warning: 1, notice: 2, chance: 3 };
 function texte() {
   const T = ring.Z.T, lage = E.lage(T), ges = D.zaehle(T), eRepo = E.da ? D.repos[E.repo] : null, nRepos = D.repos.filter((r) => r.start <= T).length;
-  let zahl = !D.repos.length && !D.roh.listed_at ? "?" : fmt.zahl(ges), unter = t("haupt.unterAlle", nRepos), satz = "", stufe = "", tat = "", folge = "", tatId = "";
+  let zahl = !D.repos.length && !D.roh.listed_at ? "?" : fmt.zahl(ges), unter = t(D.demo ? "haupt.unterDemo" : "haupt.unterAlle", nRepos), satz = "", stufe = "", tat = "", folge = "", tatId = "";
   const b = D.bekanntBis(T), bes14 = (i) => { if (b < 0) return null; let n = null; for (let d = Math.max(0, b - 13); d <= b; d++) for (const r of D.repos) if ((i < 0 || r.i === i) && D.bes[r.i][d] != null) n = (n || 0) + D.bes[r.i][d]; return n; };
   const kandSatz = (k, st, nah) => { const u = fmt.uhr(k.veroeffentlicht), nach = k === E.kand[0] ? lage.danach : D.repos[E.repo].sterne.filter((s) => s.sprung && s.t <= T && s.t >= k.t).length, vor = lage.neu - nach;
     if (st === "gestuetzt") return t("haupt.gestuetzt", k.geschickt, k.besucher14, k.kurz, u);
@@ -138,7 +143,7 @@ function texte() {
     if (E.ohneZeit) folge = (folge ? folge + " " : "") + t("haupt.ohneZeit", E.ohneZeit);
   };
   // Earlier jumps are events of their own. "Usual" means: measured by the median of the eight weeks before.
-  const alt = lage ? null : D.auffaellig(T), sprungText = (a) => { const r = D.repos[a.repo]; satz = t("haupt.sprungSatz", r.name, a.n, a.sprung.tage) + " " + t("haupt.ueblichWaren", a.m); stufe = ursacheOffen(a.sprung); };
+  const alt = lage ? null : D.auffaellig(T), sprungText = (a) => { const r = D.repos[a.repo]; satz = t("haupt.sprungSatz", r.name, a.n, a.sprung.tage) + " " + t("haupt.ueblichWaren", a.m); const spur = spurVon(a.sprung, T); stufe = spur ? spur.satz : ursacheOffen(a.sprung); if (spur) { folge = t("haupt.naehe"); tat = spur.knopf; tatId = spur.id; } };
   if (S.ansicht !== "himmel") { if (plan) { zahl = plan.kopf[0]; unter = plan.kopf[1]; } }
   else if (S.spielt) { const k = [...KAPITEL].reverse().find((c) => c.t <= T && T - c.t < c.dauer), n30 = ges - D.zaehle(T - 30 * TAG); satz = k ? k.satz : ges ? `${fmt.monat(T)}.` : t("haupt.keinStern"); stufe = k && k.stufe ? k.stufe : ges ? t("haupt.in30", mz(n30)) : ersterStern ? t("haupt.ersterZuendet", fmt.tag(ersterStern.t)) : ""; }
   else if (S.stern) { const s = S.stern, r = D.repos[s.repo], alter = (T - s.t) / TAG; zahl = fmt.zahl(s.nr); unter = t("haupt.sternNr", s.nr, rn(r)) + privat(r);
@@ -154,7 +159,7 @@ function texte() {
     satz = !D.repos.length ? t("haupt.keinRepo") : ges ? t(m == null ? "haupt.ersteWochen" : ueblich ? "haupt.ruhig" : "haupt.mehrLicht") : t("haupt.keinStern");
     stufe = !D.repos.length ? t("haupt.keinRepoMehr") : !ges ? (ersterStern ? t("haupt.ersterZuendet", fmt.tag(ersterStern.t)) : t("haupt.keinSternMehr")) : m == null ? t("haupt.wocheJung", mz(n7)) : t("haupt.woche", mz(n7), m) + " " + (ueblich ? (offen ? "" : t("haupt.nichtsZuTun")) : meiste(T, n7)); }
   setz($("jahr"), S.spielt && T >= D.E0 ? String(new Date(T).getUTCFullYear()) : ""); setz($("zahl"), zahl); setz($("unter"), unter); setz($("lese"), S.ansicht !== "himmel" && plan ? plan.lies || "" : ""); setz($("satz"), satz); setz($("stufe"), stufe); setz($("folge"), folge);
-  const tb = $("tat"); setz(tb, tat); tb.className = tat ? "da" : ""; tb.dataset.id = tatId; $("hin").disabled = !(lage && !S.nah && !S.stern && S.ansicht === "himmel" && !S.spielt); $("hin").tabIndex = $("hin").disabled ? -1 : 0;
+  const tb = $("tat"); setz(tb, tat); tb.className = tat ? "da leise" : ""; tb.dataset.id = tatId; $("hin").disabled = !(lage && !S.nah && !S.stern && S.ansicht === "himmel" && !S.spielt); $("hin").tabIndex = $("hin").disabled ? -1 : 0;
   $("anker").style.display = satz && S.ansicht === "himmel" ? "" : "none";
   { const wann = Math.abs(T - T_JETZT) < MIN ? t("haupt.jetzt") : t("haupt.zurueck", fmt.dauer((T_JETZT - T) / TAG));   // upright in two lines: day and time above, year and distance below. So the line fits beside time travel, capture and sources.
     setz($("uhr"), mobil || flach ? `${fmt.wt(T)} ${fmt.kurz(T)} · ${fmt.uhr(T)}<span>${new Date(T).getUTCFullYear()} · ${wann}${Math.abs(T - T_JETZT) < MIN ? " · " + t("zeit.utc") : ""}</span>` : `${fmt.wt(T)} ${fmt.tag(T)} · ${fmt.uhr(T)} ${t("zeit.utc")}<span>${wann}</span>`); }
@@ -438,7 +443,7 @@ function leisteZeig(b) { const n = $("ansichten"); if (n.scrollWidth <= n.client
 $("ansichten").addEventListener("scroll", leisteStand, { passive: true });
 document.addEventListener("click", (e) => { weck(); const kn = e.target.closest("button"); if (!kn) return; if (S.vorspiel) endeVorspiel(true);
   if (kn.dataset.a) { if (kn.getAttribute("aria-disabled") === "true") return; halteReise(); geh.ansicht(kn.dataset.a); } else if (kn.dataset.treffer != null) loese(kn); else if (kn.dataset.zu) tafel(kn.dataset.zu, false); else if (kn.id === "qknopf") tafel("qtafel");
-  else if (kn.id === "zurueck") { halteReise(); geh.zurueck(); } else if (kn.id === "spiel") spiele(); else if (kn.id === "tab") tabelle(); else if (kn.id === "tzu") tabelle(false); else if (kn.id === "hilfe") tafel("tasten"); else if (kn.id === "demo") tafel("dtafel"); else if (kn.id === "neu") location.reload(); else if (kn.id === "sprache") wechsleSprache();
+  else if (kn.id === "zurueck") { halteReise(); geh.zurueck(); } else if (kn.id === "spiel") spiele(); else if (kn.id === "tab") tabelle(); else if (kn.id === "tzu") tabelle(false); else if (kn.id === "hilfe") tafel("tasten"); else if (kn.id === "demo") tafel("dtafel"); else if (kn.id === "tat") { const id = kn.dataset.id; halteReise(); gemeldet("erw").oeffne(id); geh.ansicht("erw"); } else if (kn.id === "neu") location.reload(); else if (kn.id === "sprache") wechsleSprache();
   else if (kn.id === "bild" || kn.id === "pzu") { halteReise(); document.body.classList.toggle("aufnahme"); } else if (kn.id === "png") sichere(false); else if (kn.id === "png2") sichere(true);
   else if (kn.dataset.zeit && MOMENTE[kn.dataset.zeit] != null) { halteReise(); tafel("dtafel", false); ring.geh(MOMENTE[kn.dataset.zeit]); if (S.ansicht !== "himmel") { adresse(); weck(); } else if (kn.dataset.zeit !== "ruhig") geh.ereignis(); else { S.nah = false; S.stern = null; S.repo = -1; S.ansicht = "himmel"; zeige(); } }
   else if (kn.dataset.blatt) blaettere(+kn.dataset.blatt); });

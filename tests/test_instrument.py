@@ -204,6 +204,37 @@ def test_the_close_up_needs_a_recent_jump_with_known_times():
     assert len(jumps(m)) == 1 and event(m, jumps(m)) is None
 
 
+def test_a_jump_names_its_likeliest_post_even_with_a_read_only_token():
+    """Stars without a name were seen by a collection; that is enough to say what was recorded before and after."""
+    store = Store(":memory:")
+    repo(store)
+    stars(store, "alpha", [(3, 8)] * 5 + [(2, 15)] * 9 + [(1, 12)] * 6, nameless=True)
+    at = iso((NOW - 2 * DAY).replace(hour=11, minute=36))
+    late = iso((NOW - DAY).replace(hour=11))
+    more = {"source": "x", "site": "t.co", "dated": "exact"}
+    publication(store, url="https://x.com/a/status/1", published_at=at, reach=500, author="a", **more)
+    publication(store, url="https://x.com/b/status/2", published_at=late, reach=90000, author="b", **more)
+    m = Metrics(store, NOW)
+    (jump,) = jumps(m)
+    assert event(m, [jump]) is None
+    first, second = jump["candidates"]
+    assert (first["author"], first["stars_before"], first["stars_after"]) == ("a", 5, 15)
+    assert first["stages"][-1]["stage"] == "probable"
+    # It reached more people, but most stars were already there.
+    assert second["author"] == "b" and second["stages"][-1]["stage"] == "possible"
+
+
+def test_a_star_with_only_a_day_is_neither_before_nor_after_a_post_of_that_day():
+    store = Store(":memory:")
+    repo(store)
+    stars(store, "alpha", [2] * 6, nameless=True)
+    store.run("update stars set starred_at = substr(starred_at, 1, 11) || '20:00:00Z'")
+    publication(store, published_at=iso((NOW - 2 * DAY).replace(hour=15)))
+    ((candidate,),) = [j["candidates"] for j in jumps(Metrics(store, NOW))]
+    assert (candidate["stars_before"], candidate["stars_after"]) == (0, 0)
+    assert candidate["stages"][0]["stage"] == "possible"
+
+
 def test_candidates_are_staged_by_what_is_known_and_never_confirmed():
     store = jump_store(8)
     day = NOW - 2 * DAY

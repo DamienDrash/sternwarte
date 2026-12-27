@@ -15,6 +15,7 @@ export const ANSICHTEN = [];
 //   start(wirt)   once at the start; wirt = { D, S, ring, himmel, ruhig, P, weck, zeige, angewandt, setzeRepo, buehne }
 //   zeige(an)     the view was opened or left
 //   adresse()     further parts of the address as a list ("m=abc")
+//   oeffne(id)    select one entry before the view is opened
 //   zurueck()     true if the view took back a step of its own (Esc)
 //   bild(dt, now) once for each frame
 //   schritt(v)    arrow up and down in this view
@@ -35,4 +36,4 @@ let erw;
 melde({ id: "erw", taste: "w",
   start: (wirt) => { erw = baueErw(wirt); erw.lies(wirt.P); },
   bau: (k) => erw.plan(k), zeige: (an) => erw.zeige(an), adresse: () => erw.adresse(),
-  zurueck: () => erw.zurueck(), bild: (dt, jetzt) => erw.bild(dt, jetzt), schritt: (v) => erw.schritt(v) });
+  oeffne: (id) => erw.oeffne(id), zurueck: () => erw.zurueck(), bild: (dt, jetzt) => erw.bild(dt, jetzt), schritt: (v) => erw.schritt(v) });
