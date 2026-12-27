@@ -384,7 +384,9 @@ class Metrics:
             "traffic": self.traffic,
             "downloads": [
                 s
-                for s in self.store.rows("select repo, day, downloads from snapshots order by day")
+                for s in self.store.rows(
+                    "select repo, day, downloads from snapshots where downloads is not null order by day"
+                )
                 if s["repo"] in self.names
             ],
             "pypi": self.pypi,

@@ -9,6 +9,7 @@ from urllib.parse import quote, urlsplit
 from .config import Config
 from .github import GitHubError
 from .publications import fetch
+from .shape import count, record, records, text
 from .store import Store
 
 EVERY_HOURS = 20
@@ -32,17 +33,24 @@ class PyPI:
         if not self._published(name):
             return
         self.pause(1)
+        answer = self._json(f"https://pypistats.org/api/packages/{quote(name.lower())}/system")
+        if answer is None:
+            return
         days: dict[str, dict] = {}
-        for row in self._json(f"https://pypistats.org/api/packages/{quote(name.lower())}/system").get("data", []):
-            day = days.setdefault(row["date"], {"repo": name, "day": row["date"], "downloads": 0, "with_system": 0})
-            day["downloads"] += row["downloads"]
+        for row in records(answer["data"]):
+            date = text(row["date"])
+            day = days.setdefault(date, {"repo": name, "day": date, "downloads": 0, "with_system": 0})
+            day["downloads"] += count(row["downloads"])
             if row["category"] != "null":
                 day["with_system"] += row["downloads"]
         self.store.upsert("pypi", ("repo", "day"), days.values())
 
     def _published(self, name: str) -> bool:
         """Whether the package of the same name belongs to this repository: its page on PyPI has to link here."""
-        info = self._json(f"https://pypi.org/pypi/{quote(name)}/json").get("info") or {}
+        answer = self._json(f"https://pypi.org/pypi/{quote(name)}/json")
+        if answer is None:
+            return False
+        info = record(answer["info"])
         links = [info.get("home_page"), *(info.get("project_urls") or {}).values()]
         wanted = [self.config.owner.lower(), name.lower()]
         for link in links:
@@ -52,13 +60,11 @@ class PyPI:
                 return True
         return False
 
-    def _json(self, url: str) -> dict:
+    def _json(self, url: str) -> dict | None:
+        """The answer, or None if there is no such package, or one too new for statistics."""
         try:
-            answer = json.loads(self.get(url))
+            return record(json.loads(self.get(url)))
         except GitHubError as e:
-            if e.status == 404:  # no such package, or one too new for statistics
-                return {}
+            if e.status == 404:
+                return None
             raise
-        except ValueError:
-            raise GitHubError(0, url, "unreadable answer") from None
-        return answer if isinstance(answer, dict) else {}

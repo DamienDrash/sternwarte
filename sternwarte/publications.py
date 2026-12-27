@@ -13,6 +13,7 @@ from urllib.parse import quote, urlsplit
 
 from .config import Config
 from .github import GitHub, GitHubError
+from .shape import UnexpectedAnswer, record, records
 from .store import Store
 
 EVERY_HOURS = 20
@@ -77,8 +78,11 @@ def feed_entries(body: bytes) -> list[dict]:
     """The entries of an RSS or Atom feed: link, title, time and the text to search in."""
     if b"<!DOCTYPE" in body[:2000].upper() or b"<!ENTITY" in body.upper():
         raise ValueError("feed with a document type")
+    root = ET.fromstring(body)  # noqa: S314 (entities are refused above)
+    if root.tag.rpartition("}")[2].lower() not in ("rss", "feed", "rdf"):
+        raise UnexpectedAnswer("neither RSS nor Atom")
     out = []
-    for item in ET.fromstring(body).iter():  # noqa: S314 (entities are refused above)
+    for item in root.iter():
         if item.tag.rpartition("}")[2] not in ("item", "entry"):
             continue
         fields: dict[str, str] = {}
@@ -122,6 +126,8 @@ class Publications:
             row |= {k: old[0][k] for k in ("title", "published_at", "dated", "origin")}
         elif old and row["dated"] != "exact":
             row |= {k: old[0][k] for k in ("published_at", "dated")}
+        if old:
+            row |= {k: old[0][k] for k in ("reach", "comments") if row[k] is None}
         self.store.upsert("publications", ("repo", "url"), [row])
 
     def parts(self, repo: dict) -> list[tuple[str, object]]:
@@ -153,14 +159,14 @@ class Publications:
         owner = self.config.owner
         term = quote(f'"{owner}/{name}" -user:{owner}')
         merged: dict[str, tuple[str, bool]] = {}
-        pulls = self.github.get(f"/search/issues?q={term}+is:pr+is:closed&per_page=100")["items"]
+        pulls = records(record(self.github.get(f"/search/issues?q={term}+is:pr+is:closed&per_page=100"))["items"])
         for pull in sorted(pulls, key=lambda p: p["closed_at"] or ""):
             where = pull["repository_url"].partition("/repos/")[2]
             done = (pull.get("pull_request") or {}).get("merged_at")
             if done or not merged.get(where, ("", False))[1]:
                 merged[where] = (done or pull["closed_at"], bool(done))
         self.pause(7)  # GitHub allows ten code searches a minute
-        code = self.github.get(f"/search/code?q={term}&per_page=100")["items"]
+        code = records(record(self.github.get(f"/search/code?q={term}&per_page=100"))["items"])
         listed: dict[str, str] = {}
         for c in code:
             listed.setdefault(c["repository"]["full_name"], c.get("path", ""))
@@ -213,7 +219,7 @@ class Publications:
     def hacker_news(self, repo: dict) -> None:
         for term in self._names(repo):
             address = "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=100&query=" + quote(f'"{term}"')
-            for hit in json.loads(self.get(address))["hits"]:
+            for hit in records(record(json.loads(self.get(address)))["hits"]):
                 text = " ".join(str(hit.get(k) or "") for k in ("url", "story_text", "comment_text", "title"))
                 if term.lower() not in text.replace("&#x2F;", "/").lower():
                     continue
@@ -229,14 +235,18 @@ class Publications:
         last = self._last(name, "x")
         start = max(last or self.now - timedelta(days=7), self.now - timedelta(days=7)) + timedelta(minutes=1)
         query = quote(f'url:"github.com/{self.config.owner}/{name}" -is:retweet')
-        answer = json.loads(
-            self.get(
-                f"https://api.x.com/2/tweets/search/recent?query={query}&max_results=100"
-                f"&tweet.fields=created_at,public_metrics&start_time={start:%Y-%m-%dT%H:%M:%SZ}",
-                self.config.x_token,
+        answer = record(
+            json.loads(
+                self.get(
+                    f"https://api.x.com/2/tweets/search/recent?query={query}&max_results=100"
+                    f"&tweet.fields=created_at,public_metrics&start_time={start:%Y-%m-%dT%H:%M:%SZ}",
+                    self.config.x_token,
+                )
             )
         )
-        for post in answer.get("data", []):
+        if "data" not in answer and "meta" not in answer:  # without a hit X sends `meta` alone
+            raise UnexpectedAnswer("neither posts nor a count of them")
+        for post in records(answer.get("data", [])):
             counts = post.get("public_metrics", {})
             self.add(name, f"https://x.com/i/status/{int(post['id'])}", title=post["text"], dated="exact",
                      published_at=post["created_at"][:19] + "Z", reach=counts.get("impression_count"),

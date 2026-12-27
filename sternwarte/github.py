@@ -35,6 +35,8 @@ class GitHub:
         sep = "&" if "?" in path else "?"
         for page in range(1, limit + 1):
             batch = self.get(f"{path}{sep}per_page={size}&page={page}", accept)
+            if not isinstance(batch, list):
+                raise GitHubError(0, path, f"expected a list, got {type(batch).__name__}")
             out.extend(batch)
             if len(batch) < size:
                 break

@@ -77,7 +77,10 @@ def collect(store, now=NOW, web=None, settings=None, **answers):
     """`web` maps the start of an address to the answer of a service other than GitHub."""
 
     def get(url, _bearer=""):
-        return next((body for start, body in (web or {}).items() if url.startswith(start)), b'{"hits": []}')
+        found = next((body for start, body in (web or {}).items() if url.startswith(start)), None)
+        if found is None and "pypi" in url:
+            raise GitHubError(404, url)
+        return b'{"hits": []}' if found is None else found
 
     github = FakeGitHub(**answers)
     return Collector(config(**(settings or {})), store, github, now, get, lambda _seconds: None).run()
