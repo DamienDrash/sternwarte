@@ -16,9 +16,10 @@ from .config import Config
 from .github import GitHub
 from .mcp import serve_stdio
 from .metrics import Metrics
+from .net import fetch
 from .oauth import OAuth, hash_passphrase
 from .outside import Outside
-from .publications import Publications, date_from_url, fetch
+from .publications import Publications, date_from_url
 from .store import Store
 from .web import DashboardHandler, McpHandler, make_server
 

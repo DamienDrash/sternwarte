@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from urllib.parse import quote, urlsplit
 
 from .config import Config
-from .github import GitHubError
+from .net import FetchError
 from .outside import Outside
 from .shape import count, record, records, text
 from .store import Store
@@ -62,7 +62,7 @@ class PyPI:
         """The answer, or None if there is no such package, or one too new for statistics."""
         try:
             return record(json.loads(self.outside.get(url, about=repo)))
-        except GitHubError as e:
+        except FetchError as e:
             if e.status == 404:
                 return None
             raise

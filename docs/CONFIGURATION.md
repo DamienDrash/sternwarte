@@ -10,7 +10,7 @@ All settings are environment variables.
 | `STERNWARTE_INCLUDE_PRIVATE` | `false` | also observe private repositories; their names and issue titles then appear in the dashboard **and over MCP**. No service other than `api.github.com` is asked about them, so publications are found for them only through referring sites and feeds |
 | `GITHUB_TOKEN_FILE` | empty | file with the token, read again before every collection |
 | `GITHUB_TOKEN` | empty | the token itself, if you prefer no file |
-| `STERNWARTE_FEEDS` | empty | RSS or Atom addresses to search for your repositories, separated by commas |
+| `STERNWARTE_FEEDS` | empty | RSS or Atom addresses to search for your repositories, separated by commas; `http` or `https`, without a login, and only on public addresses |
 | `X_BEARER_TOKEN_FILE`, `X_BEARER_TOKEN` | empty | token of the paid X API; without it X is not searched |
 | `STERNWARTE_DATA` | `data` | folder for the database and seven daily backups |
 | `STERNWARTE_INTERVAL_HOURS` | `6` | hours between collections, at least 1 |
@@ -20,6 +20,9 @@ All settings are environment variables.
 | `STERNWARTE_MCP_PORT` | `8081` | MCP and OAuth |
 | `STERNWARTE_PUBLIC_URL` | empty | public address of the MCP server without `/mcp`, e.g. `https://example.org/sternwarte` |
 | `STERNWARTE_PASSPHRASE_HASH` | empty | output of `sternwarte hash`; without it and the public address the MCP port stays closed |
+
+All requests go out directly: the variables `HTTPS_PROXY` and `HTTP_PROXY` are not used, because a proxy would choose the
+address itself and bypass the check that it is a public one. `collect --via-gh` leaves the requests to GitHub to `gh`.
 
 Forks are never observed. A repository keeps its colour for good, even when others are added or removed.
 

@@ -7,8 +7,9 @@ from datetime import UTC, date, datetime, timedelta
 
 from .config import Config
 from .github import GitHub
+from .net import fetch
 from .outside import Outside, is_public
-from .publications import Publications, fetch
+from .publications import Publications
 from .pypi import PyPI
 from .shape import UnexpectedAnswer, count, record, records, text
 from .store import Store

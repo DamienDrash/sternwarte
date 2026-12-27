@@ -16,6 +16,8 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
 - The daily backup is written after a failed collection too, and a failed backup is reported
 - Private repositories (`STERNWARTE_INCLUDE_PRIVATE`) are looked up nowhere but at `api.github.com`; for them, publications come from referring sites, feeds and by hand
+- Requests go to public addresses only; every redirect is checked again, at most three are followed, and size and total time are limited. Feeds in a private network are no longer read, feeds over plain `http` are, and `HTTP_PROXY` and `HTTPS_PROXY` are not used
+- A token is sent to the first host only, never after a redirect to another one
 - New icon: an observatory with a telescope
 - Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
 - Charts on a phone are drawn narrower, so their text stays readable
