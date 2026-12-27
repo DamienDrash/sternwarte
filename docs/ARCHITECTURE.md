@@ -11,10 +11,12 @@
 | `shape.py` | checks that an answer has the expected form |
 | `store.py` | SQLite schema with migrations, upserts, backup and restore |
 | `metrics.py`, `texts.py` | figures, windows, warnings, briefing |
+| `instrument.py` | what the page is told: every figure, jumps, and for each judgement the day from which it held |
 | `mcp.py` | JSON-RPC and tools, independent of the transport |
 | `oauth.py` | authorization server for one person |
 | `web.py` | two HTTP servers with separate handlers |
-| `static/` | the page: `galaxy.js` (WebGL 2), `charts.js` (SVG), `app.js`, `i18n.js` |
+| `static/` | the page: `index.html`, `instrument.css` and the bundle `instrument.js`, built from `frontend/` |
+| `frontend/` | sources of the page, its build tool and its checks; nothing in it is needed at runtime |
 
 ## Decisions
 
@@ -43,3 +45,18 @@
 - **A star's place depends on its repository and its order**, not on chance, so the sky looks the same on every visit.
   The dust and the background are decoration, and the page says so.
 - **Up to 60 stars, a repository is drawn as a constellation**: each star is tied to the nearest older one.
+- **The page is an instrument, not a set of cards.** One sky, one time wheel, eight views of the same stars and grains,
+  a table behind each. Warnings and the state of the sources sit behind one quiet line at the wheel. What the old
+  dashboard showed has a place in it; [frontend/README.md](../frontend/README.md) lists where.
+- **The page judges nothing.** The verdict on a publication, what counts as a jump and how far the evidence for a cause
+  carries are decided in `metrics.py` and `instrument.py` only. For each publication the server sends how the verdict
+  grew day by day, so the page can turn its wheel back without a second copy of the rule.
+- **A time of day is shown only where GitHub named it.** A read-only token yields the day of a star, not its moment. Such
+  a star stands on its day in the galaxy, and the view of the hours counts it apart instead of placing it on an hour.
+  The close-up of a jump needs stars with a known time; without them the jump stays a mark in the galaxy.
+- **All moments are shown in UTC**, the clock of GitHub's traffic days, and the page says so beside the time. The day of a
+  star without a time is GitHub's Pacific day.
+- **The bundle is checked in.** `sternwarte/static/instrument.js` contains three.js (MIT) and is built by esbuild from
+  `frontend/src`, both pinned in `frontend/package-lock.json`. Installing and running Sternwarte needs no JavaScript
+  tool; CI builds the bundle again and fails if it differs. The page loads nothing from another server, and the
+  content security policy allows scripts from the service itself only.

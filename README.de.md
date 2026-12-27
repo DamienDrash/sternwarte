@@ -21,13 +21,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-lapse.webp" width="100%" alt="Animation: Der Zeitraffer spielt die Geschichte von sieben Demo-Repos ab. Sterne blitzen nacheinander auf und sammeln sich zu farbigen Sternbildern um den hellen Kern einer Spiralgalaxie.">
+  <img src="docs/images/galaxy.webp" width="100%" alt="Die Seite mit Demodaten: eine Spiralgalaxie, in der jeder helle Punkt ein GitHub-Stern und jeder Arm ein Repo ist, links die Zahl aller Sterne mit einem Satz zur Lage, oben die acht Ansichten, unten das Zeitrad.">
 </p>
-<p align="center"><sub>Zeitraffer mit simulierten Demo-Daten · von der laufenden Seite aufgenommen, 2026-12-22</sub></p>
+<p align="center"><sub>Die Seite mit simulierten Demodaten · von der laufenden Seite aufgenommen</sub></p>
 
 GitHub zeigt Besucherzahlen nur 14 Tage lang und nur je Repo, danach sind sie weg. Die Sternwarte holt sie alle sechs
-Stunden ab, bewahrt sie in einer SQLite-Datei auf und zeigt alle Repos auf einer Seite. Der erste Blick ist Freude: eine
-Galaxie mit einem Sternbild je Repo. Der zweite ist Arbeit: was sich geändert hat, was jetzt wichtig ist und was du tun kannst.
+Stunden ab, bewahrt sie in einer SQLite-Datei auf und zeigt alle Repos auf einer Seite. Die Seite ist ein Instrument: eine
+Galaxie mit einem Arm je Repo, ein Zeitrad, das sie auf jeden Tag zurückdreht, und acht Ansichten derselben Sterne. Sie sagt,
+was sich geändert hat, was jetzt wichtig ist und wie sicher sie sich ist.
 
 > [!NOTE]
 > **Stufe Alpha, erste Version vom 2026-12-22.** Schnittstellen können sich noch ändern. Alle bekannten Lücken stehen in der
@@ -35,13 +36,16 @@ Galaxie mit einem Sternbild je Repo. Der zweite ist Arbeit: was sich geändert h
 
 ## Auf einen Blick
 
-- **Eine Galaxie, die zählt:** ein heller Stern je GitHub-Stern, ein Sternbild je Repo, mit Zeitraffer. Ein Klick filtert die Seite.
+- **Eine Galaxie, die zählt:** ein heller Punkt je GitHub-Stern, ein Arm je Repo, der Abstand von der Mitte ist das Datum. Das Zeitrad dreht alles auf jeden Tag und jede Stunde zurück.
+- **Acht Ansichten derselben Sterne:** Verlauf, Anteile, Stunden, Besucher, Herkunft, Umlauf (Downloads, Klone, PyPI, offene Issues) und Erwähnungen, jede mit einer Tabelle.
+- **Sprünge und was sie erklären könnte:** Ein Tag mit so vielen Sternen wie sonst in einer Woche bekommt eine Nahaufnahme mit den Veröffentlichungen in seiner Nähe, von „Ursache offen“ bis „stark gestützt“. Zeitliche Nähe, nie ein Beweis.
 - **Verlauf über 14 Tage hinaus** für Aufrufe, Besucher, Klone, Quellen und beliebte Seiten.
 - **Unbekannt ist nicht null:** Fehlende Tage sind Lücken, und verglichen wird nur, wenn beide Wochen vollständig sind.
 - **16 Frühwarnregeln**, jede mit einem Vorschlag für den nächsten Schritt.
 - **Veröffentlichungen und ihre Wirkung:** findet Listeneinträge auf GitHub, Hacker News, Feeds und Websites, die Besucher schicken, und vergleicht die Woche davor mit der Woche danach ([Einzelheiten](docs/PUBLICATIONS.md)).
 - **MCP-Server mit sieben Nur-Lese-Werkzeugen**, über HTTPS mit OAuth für ChatGPT und Claude oder lokal über stdio.
 - **Zwei getrennte Ports:** Das Dashboard bleibt im privaten Netz, öffentlich ist nur der MCP-Endpunkt.
+- **Nichts von fremden Servern:** Die Seite lädt nur vom eigenen Dienst; three.js ist mitgeliefert ([wie sie gebaut wird](frontend/README.md)). Ohne WebGL 2 bleiben Sätze, Zeitrad und Tabellen.
 
 ## Ausprobieren
 
