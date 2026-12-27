@@ -195,6 +195,7 @@ body.ohnelegende #legende{visibility:hidden}body.ohnefolge #folge{visibility:hid
  body.diagramm #lese{display:none}
  #anker{width:292px;left:calc(14px + var(--ul))}#satz{font-size:15px;line-height:1.25}#stufe{font-size:13px;margin-top:3px;line-height:1.35}
  #tat{margin-top:6px;padding:9px 14px;min-height:44px;font-size:14.5px}
+ #tat.leise{margin-top:-6px;padding:12px 12px 12px 0}
  #folge,#legende{display:none}#bild{font-size:0;min-width:44px;padding:12px 14px}#bild::before{margin-right:0}
  #ansichten{top:max(0px,env(safe-area-inset-top));right:calc(118px + var(--ur));max-width:calc(100vw - 118px - 256px - var(--ul) - var(--ur))}
  #ansichten button,#werk button{padding:12px 8px;font-size:13.5px}

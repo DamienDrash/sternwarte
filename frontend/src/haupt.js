@@ -121,7 +121,7 @@ function ursacheOffen(sp) { const name = D.repos[sp.repo].roh;
 function spurVon(sp, T) { const k = sp.kand[0]; if (!k || T < sp.ende) return null; let s = null; for (const x of k.stufen) if (x.ab <= T) s = x.stufe; if (!s) return null;
   const wann = `${fmt.kurz(k.t)} ${fmt.uhr(k.t)} ${t("zeit.utc")}`, r = k.roh;
   // A channel without a known moment sent more visitors: naming the dated publication as the likely one would mislead.
-  if (sp.offen && s !== "supported") return { satz: t("haupt.spurKanal", sp.offen.kanal, sp.offen.besucher, k.wer, wann), id: hash(D.repos[sp.repo].roh + "|" + r.url), knopf: t("haupt.zurErwaehnung") };
+  if (sp.offen && s !== "supported") return { satz: t("haupt.spurKanal", sp.offen.kanal, sp.offen.besucher, k.wer, fmt.kurz(k.t)), id: hash(D.repos[sp.repo].roh + "|" + r.url), knopf: t("haupt.zurErwaehnung") };
   return { satz: s === "supported" ? t("haupt.spurGestuetzt", k.wer, wann, r.visitors_sent_14d, r.visitors_14d, k.kanal) : t(s === "probable" ? "haupt.spurWahrscheinlich" : "haupt.spurMoeglich", k.wer, wann, r.stars_after, r.stars_before), id: hash(D.repos[sp.repo].roh + "|" + r.url), knopf: t(r.source === "x" ? "haupt.zumPost" : "haupt.zurErwaehnung") }; }
 // Usual for a week: up to two standard deviations of a count around the median. A week with twice the usual stars is not a quiet one.
 const gewohnt = (n, m) => n <= m + 2 * Math.sqrt(Math.max(m, 1)) + 1;
