@@ -31,14 +31,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-lapse.webp" width="100%" alt="Animation: the time lapse replays the history of seven demo repositories. Stars flash up one after another and gather into coloured constellations around the bright core of a spiral galaxy while the counter climbs to 1,081.">
+  <img src="docs/images/galaxy.webp" width="100%" alt="The page with demo data: a spiral galaxy in which every bright point is one GitHub star and every arm one repository, the count of all stars on the left with a sentence on what happened, the eight views on top, and the time wheel at the bottom.">
 </p>
-<p align="center"><sub>The time lapse on simulated demo data · recorded from the running page, 2026-12-22</sub></p>
+<p align="center"><sub>The page on simulated demo data · captured from the running page</sub></p>
 
 GitHub shows traffic for 14 days, one repository at a time, and then deletes it. Sternwarte collects it
-every six hours, keeps it in one SQLite file, and shows all repositories on one page. The first glance is
-for joy: a galaxy with one constellation per repository. The second is for work: what changed, what needs
-attention, and what to do about it.
+every six hours, keeps it in one SQLite file, and shows all repositories on one page. The page is an instrument:
+a galaxy with one arm per repository, a time wheel that turns it back to any day, and eight views of the same
+stars. It says what changed, what needs attention, and how sure it is.
 
 > [!NOTE]
 > **Stage alpha, first version from 2026-12-22.** Built for the
@@ -46,8 +46,12 @@ attention, and what to do about it.
 
 ## Highlights
 
-- **A galaxy that counts.** One bright star per GitHub star, one constellation per repository. Hover names who
-  gave it and when, a click filters the page, the time lapse replays history. Written in plain WebGL 2.
+- **A galaxy that counts.** One bright point per GitHub star, one arm per repository, the distance from the centre is
+  the date. A click flies to a repository or a star, the time wheel turns everything back to any day and hour.
+- **Eight views of the same stars**: growth, shares, hours, visitors, origin, orbit (downloads, clones, PyPI, open
+  issues) and mentions, each with a table behind it.
+- **Jumps, and what may explain them.** A day that brought as many stars as a usual week gets a close-up with the
+  publications near it, staged from "cause open" to "well supported". Nearness in time, never a proof.
 - **History beyond 14 days** for views, visitors, clones, referrers and popular pages.
 - **Unknown is not zero.** Days GitHub did not report show as gaps, and a comparison appears only when both weeks
   are complete.
@@ -56,16 +60,22 @@ attention, and what to do about it.
   compares the week before with the week after. See [docs/PUBLICATIONS.md](docs/PUBLICATIONS.md).
 - **An MCP server with seven read-only tools**, over HTTPS with OAuth for ChatGPT and Claude, or over stdio.
 - **Two separate ports.** The dashboard stays in your private network; only the MCP endpoint needs to be public.
-- **Nothing to install besides Python 3.11 or Docker**: no runtime dependencies, no build step, no telemetry.
-- German and English, keyboard access for the charts, a table behind every line chart, reduced motion respected.
+- **Nothing to install besides Python 3.11 or Docker**: no runtime dependencies, no telemetry, and the page loads
+  nothing from another server (three.js is bundled, [how it is built](frontend/README.md)).
+- German and English, a key for every function, a table behind every view, reduced motion respected, and without
+  WebGL 2 the sentences, the wheel and the tables remain.
 
 ## The Dashboard
 
 <p align="center">
-  <img src="docs/images/dashboard.webp" width="100%" alt="Dashboard with demo data: warnings with suggested actions on top, below them tiles for stars, visitors, views, cloners, downloads, star rate, open issues and forks, each with its change against the week before.">
-  <img src="docs/images/charts.webp" width="100%" alt="Charts with demo data: glowing curves of stars per repository, four rings with the share of each repository in stars, visitors, cloners and downloads, and daily views and clones with the highest day labelled.">
-  <img src="docs/images/publications.webp" width="100%" alt="Publications with demo data: each row shows date, source, title, a small curve of the week before and after, visitors and stars per day before and after, and a verdict such as clear rise or no rise visible.">
+  <img src="docs/images/jump.webp" width="100%" alt="The close-up of a jump with demo data: the stars of one day stand over the hours they were given on an arc shaped like the time wheel, two publications float above their time, one marked well supported, the other possible, and brackets below count the stars before and after.">
+  <img src="docs/images/orbit.webp" width="100%" alt="The view Orbit with demo data: downloads of releases, clones and PyPI requests as three engraved lanes around the small galaxy, one stroke a day, dashed empty frames where a source is failing, and a line of text for each lane.">
+  <img src="docs/images/mentions.webp" width="100%" alt="The view Mentions with demo data: publications as bodies around the galaxy and as a list with date, source, a small curve of the week before and after and a verdict such as clear rise or no rise visible.">
 </p>
+
+The line "Sources" at the wheel names what is not fresh and how many warnings there are; it opens the state of every
+source and each warning with its suggested action. The table of the galaxy (key T) compares the repositories.
+What the figures mean:
 
 | Figure | What it tells you | Source |
 |---|---|---|
@@ -79,7 +89,7 @@ attention, and what to do about it.
 | Referrers and popular pages | where to show up again | traffic API |
 
 <p align="center">
-  <img src="docs/images/constellation.webp" width="100%" alt="One repository in focus: its constellation fills the sky while the others fade, and the counter shows only its stars.">
+  <img src="docs/images/phone.webp" width="38%" alt="The page on a phone with demo data: the galaxy fills the screen, the bar of views, the clock and the time wheel sit at the bottom.">
 </p>
 
 ## Early Warnings

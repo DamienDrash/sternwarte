@@ -5,6 +5,17 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 ## Unreleased
 
 ### Added
+- The page is now "the instrument": a galaxy in three.js with a time wheel that turns every figure back to any day, and
+  eight views of the same stars (galaxy, growth, shares, hours, visitors, origin, orbit, mentions), each with a table.
+  Warnings and the state of every source sit behind the line "Sources" at the wheel; the table of the galaxy compares
+  the repositories. Where each part of the old dashboard went: [frontend/README.md](frontend/README.md)
+- Jumps: a day that brought at least 5 stars and as many as a usual week. The newest one gets a close-up with up to two
+  publications near it, staged from "cause open" to "well supported" ([docs/PUBLICATIONS.md](docs/PUBLICATIONS.md#jumps))
+- `/api/instrument.json` on the dashboard port: everything the page shows, with how well the moment of each star is
+  known, the state of each group of sources, and for each publication how its verdict grew day by day
+- The moment a publication was first seen is stored (`found_at`, schema 2); it is unknown for older rows
+- Sources of the page in `frontend/`, built with esbuild into a bundle that is checked in; CI fails if they differ.
+  Checks that measure the running page in 16 sizes
 - Publications: GitHub lists (dated by pull request or commit), Hacker News, feeds, referring sites, X with a paid token, and entries by hand
 - Their effect: visitors and stars in the 7 days before and after, with a verdict, a card, marks in the charts and in the time lapse
 - MCP tool `get_publications`, a section in the briefing, two rules (`publication_new`, `publication_worked`)
@@ -15,6 +26,12 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Numbered migrations of the database, with a backup before the first change
 
 ### Changed
+- The page loads three.js (MIT) from its own bundle and nothing from another server. The former page (`app.js`,
+  `charts.js`, `galaxy.js`, `style.css`) is gone; `/api/dashboard.json` still answers
+- A time of day is shown for a star only where GitHub named it. With a read-only token the day is known, and the view
+  of the hours counts such stars apart
+- All moments on the page are UTC
+- The demo tells a longer story: three years, two old jumps, a lost day, a failing source and a jump yesterday
 - **Action needed on a server:** the dashboard answers only under `localhost`, IP addresses and the host names in the new setting `STERNWARTE_ALLOWED_HOSTS`. Enter the name you open it with, for example that of `tailscale serve`; until then it answers 403 and says what to enter ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#update)). The MCP port is unchanged
 - A backup is written to a temporary file and checked before it gets its name
 - Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
@@ -27,6 +44,8 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Charts on a phone are drawn narrower, so their text stays readable
 
 ### Fixed
+- Downloads, open issues, pull requests and watchers are unknown (`null`) in the summaries, for assistants too, until
+  GitHub has answered about them once; they were reported as 0. A total is unknown while one repository is
 - Downloads are unknown instead of 0 as long as GitHub has never answered the question about releases
 - The change of downloads and forks over all repositories is unknown while it is unknown for one of them; it was shown as 0
 - `.zsync` files, the update manifests of AppImages, no longer count as downloads
