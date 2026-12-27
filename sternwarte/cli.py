@@ -4,6 +4,7 @@ import argparse
 import getpass
 import json
 import logging
+import sqlite3
 import sys
 import threading
 from datetime import UTC, date, datetime
@@ -28,14 +29,29 @@ def collect(config: Config, via_gh: bool = False) -> int:
     if not config.owner:
         sys.exit("STERNWARTE_OWNER is not set")
     with Store(config.db_path) as store:
-        failures = Collector(config, store, GitHub(config.token, via_gh)).run()
-        store.backup(config.data_dir / "backup" / f"sternwarte-{datetime.now(UTC):%Y-%m-%d}.db")
-    for old in sorted((config.data_dir / "backup").glob("sternwarte-*.db"))[:-BACKUPS]:
-        old.unlink()
+        try:
+            failures = Collector(config, store, GitHub(config.token, via_gh)).run()
+        finally:  # what the run did store is worth a copy, however it ended
+            backed_up = daily_backup(config, store)
+    if not backed_up:
+        failures.append("backup: failed, see above")
     for line in failures:
         log.warning("%s", line)
     log.info("collected, %d failures", len(failures))
     return 1 if failures else 0
+
+
+def daily_backup(config: Config, store: Store) -> bool:
+    """One copy a day; older ones go only after the new one is there. Never hides the error of the run before it."""
+    folder = config.data_dir / "backup"
+    try:
+        store.backup(folder / f"sternwarte-{datetime.now(UTC):%Y-%m-%d}.db")
+        for old in sorted(folder.glob("sternwarte-*.db"))[:-BACKUPS]:
+            old.unlink()
+    except (OSError, sqlite3.Error):
+        log.exception("backup failed")
+        return False
+    return True
 
 
 def serve(config: Config) -> None:

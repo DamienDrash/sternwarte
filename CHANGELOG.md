@@ -13,11 +13,14 @@ All notable changes to Sternwarte. The project follows [Semantic Versioning](htt
 - Downloads from PyPI per day (PyPIStats), for repositories whose package of the same name links back to them; shown apart from the downloads of releases, with the share that names an operating system
 
 ### Changed
+- Every part of a collection fails on its own, whatever the error; its type is stored in the table `sync`. An answer of an unexpected form counts as a failure and leaves stored figures alone
+- The daily backup is written after a failed collection too, and a failed backup is reported
 - New icon: an observatory with a telescope
 - Glowing line charts with gradients, smooth curves that never leave the range of the real values, and a label on the highest day
 - Charts on a phone are drawn narrower, so their text stays readable
 
 ### Fixed
+- Downloads are unknown instead of 0 as long as GitHub has never answered the question about releases
 - The change of downloads and forks over all repositories is unknown while it is unknown for one of them; it was shown as 0
 - `.zsync` files, the update manifests of AppImages, no longer count as downloads
 - The MCP server says that downloads leave out checksums, signatures and manifests, so assistants do not take the difference to GitHub's asset sum for a loss

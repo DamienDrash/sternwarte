@@ -6,6 +6,7 @@
 | `collect.py` | one collection run; every part fails on its own and is logged in the table `sync` |
 | `publications.py` | finds publications; each source is asked at most once a day |
 | `pypi.py` | downloads of the Python package, asked at most once a day |
+| `shape.py` | checks that an answer has the expected form |
 | `store.py` | SQLite schema, upserts, backup |
 | `metrics.py`, `texts.py` | figures, windows, warnings, briefing |
 | `mcp.py` | JSON-RPC and tools, independent of the transport |
@@ -20,6 +21,9 @@
   does not know its routes. A test checks this.
 - **Unknown is not zero.** GitHub leaves out days without traffic and reports late. A missing day in a successful answer
   counts as zero from the third day on; before that it stays unknown. A stored count is never replaced by zero.
+- **An answer of another form is a failure.** Any error of a part is caught, stored with its type in `sync`, and the next
+  part runs. Only the list of repositories is needed by all: without it a run ends, because nothing else says which
+  repositories are private now. The daily backup is written in any case.
 - **Stars from the history, not from snapshots.** GitHub counts stars per day (in Pacific time), so the history is complete
   from the first day. The list with names needs a token that may write code, so it is not used. Stars taken back later are kept with the date they disappeared and are no longer counted.
 - **A publication is compared with its own past.** The week before is the yardstick, so no control group is needed. That

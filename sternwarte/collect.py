@@ -1,13 +1,15 @@
 """One collection run: read GitHub, write SQLite. Each part fails on its own and is logged in `sync`."""
 
+import sqlite3
 import time
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from .config import Config
-from .github import GitHub, GitHubError
+from .github import GitHub
 from .publications import Publications, fetch
 from .pypi import PyPI
+from .shape import UnexpectedAnswer, count, record, records, text
 from .store import Store
 
 INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -45,7 +47,8 @@ class Collector:
         self.pypi = PyPI(config, store, self.now, get, pause)
 
     def run(self) -> list[str]:
-        """Returns the failures of this run as readable lines."""
+        """Returns the failures of this run as readable lines. Without the list of repositories nothing else is asked:
+        only a fresh one says which of them are private now."""
         failures: list[str] = []
         repos: list[dict] = []
         if not self._part("*", "repos", lambda: repos.extend(self._list_repos()), failures):
@@ -66,13 +69,16 @@ class Collector:
         stamp, error = iso(self.now), None
         try:
             work()
-        except GitHubError as e:
-            error = str(e)
+        except Exception as e:  # whatever goes wrong here must not cost the parts that follow
+            error = " ".join(f"{type(e).__name__}: {e}".split())[:300]
             failures.append(f"{repo}/{part}: {error}")
         row = {"repo": repo, "part": part, "last_try": stamp, "error": error}
         if error is None:
             row["last_ok"] = stamp
-        self.store.upsert("sync", ("repo", "part"), [row])
+        try:
+            self.store.upsert("sync", ("repo", "part"), [row])
+        except sqlite3.Error as e:
+            failures.append(f"{repo}/{part}: not logged, {type(e).__name__}: {e}")
         return error is None
 
     def _list_repos(self) -> list[dict]:
@@ -83,7 +89,7 @@ class Collector:
             found = self.github.pages(f"/users/{c.owner}/repos?type=owner")
         keep = [
             r
-            for r in found
+            for r in records(found)
             if r["owner"]["login"].lower() == c.owner.lower()
             and not r["fork"]
             and r["created_at"][:10] >= c.since
@@ -91,28 +97,26 @@ class Collector:
             and (c.include_private or not r["private"])
         ]
         keep.sort(key=lambda r: r["created_at"])
-        self.store.run("update repos set active=0")
-        for r in keep:
-            self.store.upsert(
-                "repos",
-                ("name",),
-                [
-                    {
-                        "name": r["name"],
-                        "slot": self.store.slot_for(r["name"]),
-                        "created_at": r["created_at"],
-                        "description": r["description"] or "",
-                        "url": r["html_url"],
-                        "homepage": r["homepage"] or "",
-                        "language": r["language"] or "",
-                        "pushed_at": r["pushed_at"],
-                        "private": int(r["private"]),
-                        "active": 1,
-                        "stars": r["stargazers_count"],
-                        "forks": r["forks_count"],
-                    }
-                ],
-            )
+        rows = [
+            {
+                "name": text(r["name"]),
+                "created_at": text(r["created_at"]),
+                "description": r["description"] or "",
+                "url": r["html_url"],
+                "homepage": r["homepage"] or "",
+                "language": r["language"] or "",
+                "pushed_at": r["pushed_at"],
+                "private": int(r["private"]),
+                "active": 1,
+                "stars": count(r["stargazers_count"]),
+                "forks": count(r["forks_count"]),
+            }
+            for r in keep
+        ]
+        for row in rows:  # one by one, because each new repository takes the next free slot
+            self.store.upsert("repos", ("name",), [row | {"slot": self.store.slot_for(row["name"])}])
+        names = [row["name"] for row in rows]
+        self.store.run(f"update repos set active=0 where name not in ({', '.join('?' * len(names))})", *names)
         return keep
 
     def _collect_repo(self, repo: dict, failures: list[str]) -> None:
@@ -127,18 +131,20 @@ class Collector:
             for kind in ("views", "clones"):
                 self._part(name, kind, lambda kind=kind: self._traffic(name, base, kind, repo["created_at"]), failures)
             self._part(name, "sources", lambda: self._sources(name, base), failures)
-        self._snapshot(name)
+        self._part(name, "snapshot", lambda: self._snapshot(name), failures)
 
     def _stars(self, name: str, base: str) -> None:
         """One row per star from GitHub's count per day. Names would need `Contents: write`, so new stars have none."""
         wanted: Counter[date] = Counter()
-        weeks = self.github.pages(f"{base}/stargazers/history", size=30)
+        weeks = records(self.github.pages(f"{base}/stargazers/history", size=30))
         if not weeks:
             return  # even a new repository has one week; an empty answer must not take back every star
         for week in weeks:
             sunday = datetime.fromtimestamp(week["week"], UTC).date()
-            for i, count in enumerate(week["days"]):
-                wanted[sunday + timedelta(days=i)] += count
+            if len(week["days"]) != 7:
+                raise UnexpectedAnswer("a week of the star history without 7 days")
+            for i, stars in enumerate(week["days"]):
+                wanted[sunday + timedelta(days=i)] += count(stars)
         known: dict[date, list[dict]] = {}
         for star in self.store.rows("select login, starred_at, removed_at from stars where repo=?", name):
             known.setdefault(github_day(datetime.fromisoformat(star["starred_at"])), []).append(star)
@@ -168,17 +174,17 @@ class Collector:
                 "repo": name,
                 "tag": r["tag_name"],
                 "published_at": r["published_at"],
-                "downloads": sum(a["download_count"] for a in r["assets"] if counts_as_download(a["name"])),
+                "downloads": sum(count(a["download_count"]) for a in r["assets"] if counts_as_download(a["name"])),
                 "prerelease": int(r["prerelease"]),
             }
-            for r in self.github.pages(f"{base}/releases")
+            for r in records(self.github.pages(f"{base}/releases"))
             if not r["draft"]
         ]
         self.store.upsert("releases", ("repo", "tag"), rows)
 
     def _issues(self, name: str, base: str) -> None:
         rows = []
-        for i in self.github.pages(f"{base}/issues?state=all&sort=updated", limit=5):
+        for i in records(self.github.pages(f"{base}/issues?state=all&sort=updated", limit=5)):
             external = i["author_association"] not in INSIDERS and i["user"]["type"] != "Bot"
             answered = not external or i["state"] == "closed"
             if not answered and i["comments"] and self.github.authenticated:
@@ -209,10 +215,10 @@ class Collector:
             )  # fmt: skip
 
     def _details(self, name: str, base: str, branch: str) -> None:
-        watchers = self.github.get(base)["subscribers_count"]
-        runs = self.github.get(f"{base}/actions/runs?branch={branch}&status=completed&per_page=50")["workflow_runs"]
+        watchers = count(record(self.github.get(base))["subscribers_count"])
+        answer = record(self.github.get(f"{base}/actions/runs?branch={branch}&status=completed&per_page=50"))
         latest: dict[int, dict] = {}
-        for run in runs:  # newest first
+        for run in records(answer["workflow_runs"]):  # newest first
             if run["conclusion"] in ("success", "failure", "timed_out", "startup_failure"):
                 latest.setdefault(run["workflow_id"], run)
         failing = sorted(r["name"] for r in latest.values() if r["conclusion"] != "success")
@@ -220,10 +226,11 @@ class Collector:
 
     def _traffic(self, name: str, base: str, kind: str, created_at: str) -> None:
         rows = {
-            d["timestamp"][:10]: {
-                "repo": name, "kind": kind, "day": d["timestamp"][:10], "count": d["count"], "uniques": d["uniques"],
+            text(d["timestamp"])[:10]: {
+                "repo": name, "kind": kind, "day": d["timestamp"][:10],
+                "count": count(d["count"]), "uniques": count(d["uniques"]),
             }
-            for d in self.github.get(f"{base}/traffic/{kind}")[kind]
+            for d in records(record(self.github.get(f"{base}/traffic/{kind}"))[kind])
         }  # fmt: skip
         # GitHub leaves out days without traffic and reports with a delay. A day that is missing from a
         # successful answer counts as a confirmed zero from the third day on; younger ones stay unknown.
@@ -231,24 +238,31 @@ class Collector:
             day = (self.today - timedelta(days=age)).isoformat()
             if day >= created_at[:10] and day not in rows:
                 rows[day] = {"repo": name, "kind": kind, "day": day, "count": 0, "uniques": 0}
-                known = "select 1 from traffic where repo=? and kind=? and day=? and count>0"
-                if self.store.rows(known, name, kind, day):
-                    del rows[day]
+        counted = self.store.rows("select day from traffic where repo=? and kind=? and count>0", name, kind)
+        for day in {r["day"] for r in counted}:
+            if day in rows and rows[day]["count"] == 0:
+                del rows[day]
         self.store.upsert("traffic", ("repo", "kind", "day"), rows.values())
 
     def _sources(self, name: str, base: str) -> None:
         day = self.today.isoformat()
         for kind, path, key in (("referrer", "referrers", "referrer"), ("path", "paths", "path")):
             rows = [
-                {"repo": name, "kind": kind, "day": day, "name": s[key], "count": s["count"], "uniques": s["uniques"]}
-                for s in self.github.get(f"{base}/traffic/popular/{path}")
-            ]
+                {
+                    "repo": name, "kind": kind, "day": day, "name": text(s[key]),
+                    "count": count(s["count"]), "uniques": count(s["uniques"]),
+                }
+                for s in records(self.github.get(f"{base}/traffic/popular/{path}"))
+            ]  # fmt: skip
             self.store.run("delete from sources where repo=? and kind=? and day=?", name, kind, day)
             self.store.upsert("sources", ("repo", "kind", "day", "name"), rows)
 
     def _snapshot(self, name: str) -> None:
         r = self.store.rows("select * from repos where name=?", name)[0]
-        downloads = self.store.rows("select coalesce(sum(downloads),0) as n from releases where repo=?", name)[0]["n"]
+        # Without a single answer about releases the downloads are unknown, not zero.
+        known = "select 1 from sync where repo=? and part='releases' and last_ok is not null"
+        total = "select coalesce(sum(downloads), 0) as n from releases where repo=?"
+        downloads = self.store.rows(total, name)[0]["n"] if self.store.rows(known, name) else None
         row = {k: r[k] for k in ("stars", "forks", "watchers", "open_issues", "open_prs")}
         self.store.upsert(
             "snapshots",
