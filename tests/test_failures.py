@@ -12,6 +12,8 @@ from sternwarte import cli
 from sternwarte.collect import Collector
 from sternwarte.github import GitHub, GitHubError
 from sternwarte.metrics import Metrics
+from sternwarte.net import FetchError
+from sternwarte.publications import feed_names
 from sternwarte.store import Store
 
 FEED = "https://blog.example/feed"
@@ -66,7 +68,49 @@ def test_an_unexpected_answer_of_pypi_is_not_taken_for_a_missing_package(body):
 def test_a_page_instead_of_a_feed_is_a_failure():
     store = Store(":memory:")
     collect(store, web={FEED: b"<html><body>gone</body></html>"}, settings={"feeds": (FEED,)})
-    assert "neither RSS nor Atom" in errors(store)[("*", f"feed {FEED}")]
+    assert "neither RSS nor Atom" in errors(store)[("*", "feed blog.example")]
+
+
+KEYED = "https://www.blog.example/PATHKEY/feed?key=QUERYKEY"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [b"<html/>", b"no xml", b"<!DOCTYPE x>", FetchError(403, KEYED), FetchError(0, KEYED, "too many redirects")],
+)
+def test_a_key_in_the_address_of_a_feed_is_neither_logged_nor_stored(answer):
+    store = Store(":memory:")
+    failures = collect(store, web={KEYED: answer}, settings={"feeds": (KEYED,)})
+    (line,) = failures
+    assert line.startswith("*/feed blog.example: ")
+    assert "KEY" not in line + "\n".join(store.db.iterdump())
+
+
+@pytest.mark.parametrize("status", [404, 0])
+def test_the_reason_a_feed_failed_is_still_named(status):
+    store = Store(":memory:")
+    (line,) = collect(store, web={KEYED: FetchError(status, KEYED, "why")}, settings={"feeds": (KEYED,)})
+    assert f"HTTP {status} for feed blog.example: why" in line
+
+
+def test_feeds_of_one_host_are_told_apart():
+    addresses = ("https://a.example/1", "https://b.example/", "https://a.example/2", "http://[broken", "a.example/3")
+    assert [name for name, _address in feed_names(addresses)] == [
+        "feed a.example", "feed b.example", "feed a.example (2)", "feed without a host", "feed without a host (2)",
+    ]  # fmt: skip
+
+
+def test_addresses_stored_by_earlier_versions_leave_the_file(tmp_path):
+    path = tmp_path / "s.db"
+    with Store(path) as store:
+        old = {"repo": "*", "part": f"feed {KEYED}", "last_try": ago(1), "error": f"HTTP 0 for {KEYED}: x"}
+        store.upsert("sync", ("repo", "part"), [old, old | {"repo": "alpha", "part": "views", "error": None}])
+        store.db.execute("pragma wal_checkpoint(truncate)")
+        assert b"QUERYKEY" in path.read_bytes()
+        collect(store, web={KEYED: ATOM.encode()}, settings={"feeds": (KEYED,)})
+        parts = [r["part"] for r in store.rows("select part from sync")]
+        assert "views" in parts and [p for p in parts if p.startswith("feed")] == ["feed blog.example"]
+    assert b"KEY" not in b"".join(f.read_bytes() for f in tmp_path.iterdir() if f.is_file())
 
 
 GOOD = {
