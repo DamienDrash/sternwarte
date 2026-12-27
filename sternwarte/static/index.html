@@ -1,52 +1,52 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="Sternwarte: GitHub repositories as a galaxy, with traffic history and early warnings.">
 <title>Sternwarte</title>
 <link rel="icon" href="icon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="icon-256.png" type="image/png" sizes="256x256">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="instrument.css">
 </head>
-<body>
-<header class="hero" id="hero">
-  <canvas id="sky" aria-hidden="true"></canvas>
-  <div id="labels" aria-hidden="true"></div>
-  <div class="bar">
-    <span class="brand"><img src="icon-256.png" alt="" width="36" height="36">Sternwarte</span>
-    <span class="right"><span id="sync"></span><button id="lang" type="button"></button></span>
-  </div>
-  <div class="headline">
-    <p id="demo" class="demo" hidden></p>
-    <h1><span id="count">0</span> <span data-t="stars"></span></h1>
-    <p id="week"></p>
-    <p id="event"></p>
-    <p class="hint" data-t="hint"></p>
-  </div>
-  <div class="time">
-    <button id="play" type="button"></button>
-    <input id="slider" type="range" min="0" max="1000" value="1000">
-    <output id="when"></output>
-    <span class="zoom"><button id="out" type="button">−</button><button id="in" type="button">+</button></span>
-  </div>
+<body class="vorspiel">
+<canvas id="himmel" data-t-aria="seite.himmel"></canvas>
+<svg id="zeichnung" aria-hidden="true"><path id="fuehr"/><path id="klammer"/><g id="kreuz"><circle r="17"/><path d="M-30,0h-12M30,0h12M0,-30v-12M0,30v12"/></g></svg>
+<p id="jahr" aria-hidden="true"></p>
+<header id="kopf">
+ <p id="marke"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11.5" fill="none" stroke="#6b717c" stroke-width="3.4"/><circle cx="16" cy="16" r="2.7" fill="#fff3dc"/><path d="M16 1v8" stroke="#ffb326" stroke-width="2.6"/></svg><b>Sternwarte</b><button id="demo" aria-expanded="false" aria-controls="dtafel" hidden></button></p>
+ <p id="zahl"></p>
+ <p id="unter"></p>
+ <p id="lese"></p>
+ <button id="zurueck"></button><span id="blaettern"><button data-blatt="-1" data-t-aria="seite.voriges"></button><button data-blatt="1" data-t-aria="seite.naechstes"></button></span>
 </header>
-<main>
-  <nav class="filters" id="filters">
-    <div id="repos" role="group"></div>
-    <div id="ranges" role="group"></div>
-  </nav>
-  <section><h2 data-t="alerts"></h2><ul id="alerts"></ul></section>
-  <section><h2 data-t="figures"></h2><div id="tiles"></div></section>
-  <section class="grid" id="charts"></section>
-  <section class="card"><h2 data-t="publications"></h2><p class="sub" data-t="publicationsSub"></p><div id="publications"></div></section>
-  <section class="card"><h2 data-t="compare"></h2><p class="sub" data-t="compareSub"></p><div class="scroll" id="table"></div></section>
-  <section class="grid" id="lists"></section>
-  <footer data-t="foot"></footer>
-</main>
-<div id="tip" role="status" hidden></div>
+<section id="anker" data-t-aria="seite.lage">
+ <button id="hin" data-treffer><span id="satz"></span><span id="stufe"></span></button>
+ <button id="tat"></button>
+ <p id="folge"></p>
+</section>
+<nav id="ansichten" data-t-aria="seite.ansichten"></nav>
+<div id="schicht"><div id="marken"></div><div id="namen" role="group" data-t-aria="seite.repos"></div><div id="tipp" role="status"></div></div>
+<div id="fuss">
+ <p id="legende"></p>
+ <button id="qknopf" aria-expanded="false" aria-controls="qtafel"></button>
+</div>
+<div id="qtafel" class="tafel" hidden></div>
+<div id="werk"><button id="tab" data-t="seite.tabelle"></button><button id="hilfe" aria-expanded="false" aria-controls="tasten" data-t="seite.hilfe"></button></div>
+<div id="tasten" class="tafel" hidden></div>
+<div id="dtafel" class="tafel" hidden></div>
+<div id="stoer" hidden role="alert"><span id="stoertext"></span><span id="stoermehr"></span><button id="neu"></button></div>
+<div id="uhrzeile"><p id="uhr"></p><button id="spiel"></button><button id="bild" data-t="seite.aufnahme"></button></div>
+<canvas id="ring" tabindex="0" role="slider" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-t-aria="seite.ring"></canvas>
+<div id="rand" aria-hidden="true"></div>
+<div id="platte"><button id="png" data-t="seite.png"></button><button id="png2" data-t="seite.hochformat"></button><button id="pzu" data-t="seite.zumInstrument"></button></div>
+<div id="tabelle" hidden></div>
+<div id="diag" hidden></div>
+<p id="lies" class="sr" aria-live="polite"></p>
+<noscript><p class="ohne">Sternwarte needs JavaScript. · Die Sternwarte braucht JavaScript.</p></noscript>
+<script type="module" src="instrument.js"></script>
 </body>
 </html>
