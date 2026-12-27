@@ -1,0 +1,240 @@
+"""The payload of the page: every figure the instrument shows, and for judgements the day from which each held.
+
+The page only counts and draws. Whatever needs a rule is decided here or in `metrics.py`: the verdict on a
+publication, what counts as a jump, which publication is a candidate for it and how far the evidence carries.
+"""
+
+from bisect import bisect_left, bisect_right
+from datetime import date, datetime, timedelta
+from statistics import median
+
+from .metrics import Metrics, _day, clean, precision, who
+
+# A day stands out when it brought at least this many stars and at least as many as a usual week.
+JUMP_LEAST = 5
+# The close-up shows the newest jump for this many days; older ones stay as marks in the galaxy.
+EVENT_DAYS = 14
+# A site supports a candidate when it sent at least this many visitors in 14 days, and at least a quarter of all.
+SUPPORT_LEAST = 10
+SUPPORT_SHARE = 4
+# Hours after which a group of sources no longer counts as fresh. Traffic follows the rule of the warnings;
+# publications and PyPI are asked once a day.
+GROUPS = (
+    ("stars", ("stars",), 36),
+    ("traffic", ("views", "clones", "sources"), 36),
+    ("releases", ("releases",), 36),
+    ("issues", ("issues", "details"), 36),
+    ("publications", ("lists", "hackernews", "x", "sites"), 60),
+    ("pypi", ("pypi",), 60),
+)
+
+
+def _moment(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def jumps(m: Metrics) -> list[dict]:
+    """Days on which a repository got far more stars than usual, neighbouring days joined into one jump.
+
+    The rule: a day (UTC) stands out when it brought at least `JUMP_LEAST` stars and at least as many as a usual
+    week, which is the median of the eight weeks before it (only weeks in which the repository existed), and at
+    least 1. It needs days only, so it also holds for stars whose time of day is unknown.
+    """
+    found = []
+    for repo in m.repos:
+        days = sorted(
+            date.fromisoformat(s["starred_at"][:10]).toordinal()
+            for s in m.stars
+            if s["repo"] == repo["name"] and s["removed_at"] is None
+        )
+
+        def given(lo: int, hi: int, days=days) -> int:
+            """Stars on the days lo to hi, both included."""
+            return bisect_right(days, hi) - bisect_left(days, lo)
+
+        born = date.fromisoformat(repo["created_at"][:10]).toordinal()
+
+        def usual(day: int, given=given, born=born) -> float:
+            """Weeks before the repository existed say nothing about what is usual for it."""
+            weeks = [given(day - 7 * k - 7, day - 7 * k - 1) for k in range(8) if day - 7 * k - 7 >= born]
+            return max(1.0, median(weeks)) if weeks else 1.0
+
+        standing = [d for d in sorted(set(days)) if given(d, d) >= max(JUMP_LEAST, usual(d))]
+        runs: list[list[int]] = []
+        for d in standing:
+            if runs and d - runs[-1][-1] <= 2:
+                runs[-1].append(d)
+            else:
+                runs.append([d])
+        for run in runs:
+            peak = max(run, key=lambda d: given(d, d))
+            found.append(
+                {
+                    "repo": repo["name"],
+                    "from": date.fromordinal(run[0]).isoformat(),
+                    "to": date.fromordinal(run[-1]).isoformat(),
+                    "stars": given(run[0], run[-1]),
+                    "before": given(0, run[0] - 1),
+                    "peak_day": date.fromordinal(peak).isoformat(),
+                    "peak": given(peak, peak),
+                    "usual_per_week": round(usual(run[0]), 1),
+                }
+            )
+    return sorted(found, key=lambda j: (j["to"], j["peak"]))
+
+
+def event(m: Metrics, found: list[dict]) -> dict | None:
+    """The newest jump, if it is recent and the time of day of its stars is known: only then can the close-up put
+    stars and publications on the hours of one day. Nearness in time, never a proof."""
+    recent = [j for j in found if (m.today - date.fromisoformat(j["to"])).days < EVENT_DAYS]
+    for jump in reversed(recent):
+        day = jump["peak_day"]
+        stars = [
+            s for s in m.stars if s["repo"] == jump["repo"] and s["removed_at"] is None and s["starred_at"][:10] == day
+        ]
+        timed = sorted(s["starred_at"] for s in stars if precision(s) == "exact")
+        if len(timed) < JUMP_LEAST:
+            continue
+        earlier = sum(
+            1 for s in m.stars if s["repo"] == jump["repo"] and s["removed_at"] is None and s["starred_at"] < timed[0]
+        )
+        return {
+            "repo": jump["repo"],
+            "day": day,
+            "start": timed[0],
+            "end": timed[-1],
+            "stars": len(timed),
+            "without_time": len(stars) - len(timed),
+            "before": earlier,
+            "usual_per_week": jump["usual_per_week"],
+            "candidates": _candidates(m, jump["repo"], day, timed),
+        }
+    return None
+
+
+def _candidates(m: Metrics, repo: str, day: str, timed: list[str]) -> list[dict]:
+    """Up to two publications from the day before the jump until its last star, the better supported one first.
+
+    Stages, each from the moment it was known: `possible` (published in time), `probable` (the first candidate, if
+    more stars of the day came after it than before), `supported` (its site also sent a fair share of the visitors).
+    Nothing here is ever `confirmed`: only the owner could say that.
+    """
+    start = _day(date.fromisoformat(day) - timedelta(days=1))
+    raw = {(p["repo"], p["url"]): p for p in m.publications}
+    near = [
+        p
+        for p in m.impact()
+        if p["repo"] == repo and p["dated"] == "exact" and p["published_at"] and start <= p["published_at"] <= timed[-1]
+    ]
+    near.sort(key=lambda p: (-(p["visitors_sent_14d"] or 0), -(p["reach"] or 0), p["published_at"]))
+    views, _given = m.per_day(repo)
+    out = []
+    for rank, p in enumerate(near[:2]):
+        after = sum(1 for t in timed if t >= p["published_at"])
+        known = raw[repo, p["url"]].get("found_at") or p["published_at"]
+        stages = [{"from": known, "stage": "probable" if rank == 0 and 2 * after > len(timed) else "possible"}]
+        site = raw[repo, p["url"]]["site"]
+        lists = [
+            s
+            for s in m.source_lists("referrer")
+            if s["repo"] == repo and site and s["name"].lower().removeprefix("www.") == site
+        ]
+        sent = total = None
+        if lists and lists[0]["day"] >= p["published_at"][:10]:
+            fetched = date.fromisoformat(lists[0]["day"])
+            window = [_day(fetched - timedelta(days=i)) for i in range(14)]
+            total = sum(views[d] for d in window if d in views)
+            sent = lists[0]["uniques"]
+            if sent >= SUPPORT_LEAST and SUPPORT_SHARE * sent >= total:
+                ok = m.store.rows("select last_ok from sync where repo=? and part='sources'", repo)
+                at = ok[0]["last_ok"] if ok and (ok[0]["last_ok"] or "")[:10] == lists[0]["day"] else None
+                stages.append({"from": max(at or lists[0]["day"] + "T23:59:59Z", known), "stage": "supported"})
+        out.append(
+            {
+                "url": p["url"], "title": p["title"], "source": p["source"], "site": clean(site, 80),
+                "published_at": p["published_at"], "found_at": raw[repo, p["url"]].get("found_at"),
+                "stars_before": len(timed) - after, "stars_after": after, "reach": p["reach"],
+                "visitors_sent_14d": sent, "visitors_14d": total, "stages": stages,
+            }
+        )  # fmt: skip
+    return out
+
+
+def sources(m: Metrics) -> list[dict]:
+    """The state of each group of sources as the last collection left it. Only the kind of an error is passed on:
+    its text can carry addresses."""
+    rows = [r for r in m.store.rows("select * from sync") if r["repo"] in m.names or r["repo"] == "*"]
+    out = []
+    for name, parts, limit in GROUPS:
+        mine = [r for r in rows if r["part"] in parts or (name == "publications" and r["part"].startswith("feed "))]
+        ok = sorted(r["last_ok"] for r in mine if r["last_ok"])
+        failing = [r for r in mine if r["error"]]
+        if not ok:
+            state = "never"
+        elif failing:
+            state = "failing"
+        elif (m.now - _moment(ok[-1])).total_seconds() > limit * 3600:
+            state = "stale"
+        else:
+            state = "fresh"
+        out.append(
+            {
+                "name": name,
+                "state": state,
+                "asked": len(mine),
+                "last_ok": ok[-1] if ok else None,
+                "oldest_ok": ok[0] if ok else None,
+                "failing_since": min((r["last_ok"] or r["last_try"] for r in failing), default=None),
+                "failing": sorted({r["repo"] for r in failing if r["repo"] != "*"})[:8],
+                "errors": sorted({clean(r["error"].split(":")[0], 40) for r in failing}),
+            }
+        )
+    return out
+
+
+def payload(m: Metrics) -> dict:
+    events = m.events()
+    found = jumps(m)
+    listing = m.store.rows("select last_ok, last_try, error from sync where repo='*' and part='repos'")
+    synced = m.store.rows("select max(last_ok) as at from sync")
+    releases = m.store.rows("select repo, tag, published_at, downloads, prerelease from releases order by published_at")
+    snapshots = m.store.rows("select repo, day, downloads, open_issues, open_prs, forks from snapshots order by day")
+    return {
+        "generated_at": m.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "synced_at": synced[0]["at"] if synced else None,
+        "listed_at": listing[0]["last_ok"] if listing else None,
+        "window_end": _day(m.end),
+        "demo": False,
+        "total": m.summary(),
+        "repos": [
+            {k: r[k] for k in ("name", "slot", "created_at", "url", "homepage", "language", "pushed_at")}
+            | {
+                "description": clean(r["description"] or "", 200),
+                "private": bool(r["private"]),
+                "ci_failing": clean(r["ci_failing"] or "", 120),
+                "summary": m.summary(r["name"]),
+            }
+            for r in m.repos
+        ],
+        "stars": [
+            {"repo": s["repo"], "at": s["starred_at"], "precision": precision(s), "login": who(s)}
+            for s in m.stars
+            if s["removed_at"] is None
+        ],
+        "traffic": m.traffic,
+        "snapshots": [s for s in snapshots if s["repo"] in m.names],
+        "pypi": m.pypi,
+        "releases": [r | {"tag": clean(r["tag"], 40)} for r in releases if r["repo"] in m.names],
+        "referrers": m.source_lists("referrer"),
+        "paths": m.source_lists("path"),
+        "publications": [
+            measured
+            | {"found_at": p.get("found_at"), "site": clean(p["site"] or "", 80), "origin": p["origin"]}
+            | {"history": m.impact_history(p, events.get(p["repo"], []))}
+            for p, measured in zip(m.publications, m.impact(), strict=True)
+        ],
+        "jumps": found,
+        "event": event(m, found),
+        "sources": sources(m),
+        "alerts": m.alerts(),
+    }
